@@ -1,7 +1,8 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 const DEFAULT_TIMEOUT_MS = 30000
-const LONG_TIMEOUT_MS = 90000
+const LONG_TIMEOUT_MS = 125000
+const TRANSLATE_TIMEOUT_MS = 65000
 
 let authToken = null
 let onUnauthorizedHandler = null
@@ -137,6 +138,14 @@ export function askPragya(question, language = 'en') {
     method: 'POST',
     body: JSON.stringify({ question, language }),
     timeoutMs: LONG_TIMEOUT_MS,
+  })
+}
+
+export function translateClaims(answerId, lang) {
+  return request('/translate-claims', {
+    method: 'POST',
+    body: JSON.stringify({ answer_id: answerId, lang }),
+    timeoutMs: TRANSLATE_TIMEOUT_MS,
   })
 }
 

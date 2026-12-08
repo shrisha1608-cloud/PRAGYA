@@ -77,7 +77,7 @@ from backend.upload_store import (
 from llm.qwen import UpstreamLLMError
 from rag.evidence_validator import validate_claim as validate_evidence_claim
 from rag.pdf_retriever import clear_index_cache, search_with_diagnostics
-from reasoning.pragya_engine import analyze
+from reasoning.pragya_engine import analyze, translate_verified_claims
 
 logger = configure_logging()
 
@@ -153,6 +153,11 @@ async def rate_limit_middleware(request: Request, call_next):
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     language: str = Field(default="en", max_length=16)
+
+
+class TranslateClaimsRequest(BaseModel):
+    answer_id: str = Field(min_length=8, max_length=64)
+    lang: str = Field(min_length=2, max_length=16)
 
 
 class ClaimRequest(BaseModel):
@@ -606,15 +611,34 @@ def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
 
     return {
         "success": True,
+        "answer_id": result.get("answer_id"),
         "question": question,
         "abstained": bool(result.get("abstained", False)),
         "retrieval_status": result.get("retrieval_status", "OK"),
+        "answer_text": result.get("answer_text", ""),
+        "displayed_claims": result.get("displayed_claims", []),
+        "withheld_claims": result.get("withheld_claims", []),
+        "verification_summary": result.get("verification_summary"),
+        "text_quality": result.get("text_quality"),
         "result": result,
         "evidence": result.get("evidence", []),
         "provenance": result.get("retrieved_sources", []),
         "status": result.get("overall_status", "UNSUPPORTED"),
         "metadata": {"latency_ms": latency_ms},
     }
+
+
+@app.post("/translate-claims")
+def translate_claims_endpoint(
+    payload: TranslateClaimsRequest,
+    _user: dict = Depends(get_current_user),
+):
+    """Pass 2 (3E): Translate server-cached verified claims by answer_id."""
+    try:
+        translated = translate_verified_claims(payload.answer_id, payload.lang)
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return {"success": True, **translated}
 
 
 @app.get("/search")

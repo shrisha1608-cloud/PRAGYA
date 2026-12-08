@@ -47,18 +47,24 @@ def generate_response(
     format_json: bool = True,
     num_predict: int = 1000,
     num_ctx: int = 4096,
+    timeout_seconds: Optional[float] = None,
 ) -> str:
     """
     Generate a response from the configured local Qwen model.
 
     Enforces concurrency limits, request timeouts, and disables thinking mode.
     """
-    acquired = _CONCURRENCY_SEMAPHORE.acquire(timeout=OLLAMA_TIMEOUT_SECONDS)
+    eff_timeout = float(timeout_seconds) if timeout_seconds is not None else OLLAMA_TIMEOUT_SECONDS
+    acquired = _CONCURRENCY_SEMAPHORE.acquire(timeout=eff_timeout)
     if not acquired:
         raise UpstreamLLMError("Local LLM is busy; concurrency limit reached.")
 
     try:
-        client = get_client()
+        client = (
+            ollama.Client(host=OLLAMA_HOST, timeout=eff_timeout)
+            if timeout_seconds is not None
+            else get_client()
+        )
         kwargs = {
             "model": MODEL,
             "messages": [{"role": "user", "content": prompt}],

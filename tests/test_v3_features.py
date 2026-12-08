@@ -103,38 +103,11 @@ def test_engine_cross_document_grouping_and_hindi_auto_language():
         ],
     }
     mock_llm_json = json.dumps({
-        "potential_issue": "NEP 2020 alignment across school and entrance testing reforms.",
-        "evidence": [
-            {
-                "source": "doc_a.pdf",
-                "page": 10,
-                "chunk_id": 1,
-                "quote": "NEP 2020 emphasizes foundational literacy and numeracy",
-                "finding": "NEP 2020 emphasizes foundational literacy and numeracy across primary schools.",
-            },
-            {
-                "source": "doc_b.pdf",
-                "page": 24,
-                "chunk_id": 2,
-                "quote": "aligns entrance testing reforms with NEP 2020 principles",
-                "finding": "The NTA committee aligns entrance testing reforms with NEP 2020 principles.",
-            },
-            {
-                "source": "fake_doc.pdf",
-                "page": 999,
-                "chunk_id": 999,
-                "quote": "fabricated quote",
-                "finding": "fabricated finding",
-            },
-        ],
-        "connection": "Both documents reference NEP 2020.",
-        "historical_signal": "NONE",
-        "potential_policy_gap": "NONE",
         "claims": [
-            {"claim": "NEP 2020 emphasizes foundational literacy and numeracy across primary schools.", "sources": ["doc_a.pdf"]},
-            {"claim": "The NTA committee aligns entrance testing reforms with NEP 2020 principles.", "sources": ["doc_b.pdf"]},
+            {"sid": "c1.s0", "claim": "NEP 2020 emphasizes foundational literacy and numeracy across primary schools."},
+            {"sid": "c2.s0", "claim": "The NTA committee aligns entrance testing reforms with NEP 2020 principles."},
+            {"sid": "c999.s0", "claim": "Fabricated claim on unknown sid."},
         ],
-        "what_to_investigate_next": "Review state-level NEP implementation.",
     })
 
     with patch("reasoning.pragya_engine.search_with_diagnostics", return_value=mock_diag), \
@@ -145,7 +118,7 @@ def test_engine_cross_document_grouping_and_hindi_auto_language():
     assert res["detected_language"] == "hi"
     assert res["response_language"] == "hi"
     assert res["is_code_mixed"] is True
-    assert res["verification"]["rejected_citations"] == 1
+    assert res["verification_summary"]["citations_rejected"] == 1
     assert res["cross_document_analysis"]["multi_document"] is True
     assert res["cross_document_analysis"]["document_count"] == 2
     assert len(res["evidence_by_document"]) == 2
