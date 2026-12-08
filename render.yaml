@@ -9,7 +9,9 @@ services:
         value: production
       - key: PRAGYA_JWT_SECRET
         generateValue: true
-      - key: PRAGYA_OLLAMA_HOST
+      # Note: Render web services cannot host qwen3:4b via Ollama locally.
+      # Point OLLAMA_HOST to a remotely hosted Ollama / compatible inference endpoint.
+      - key: OLLAMA_HOST
         sync: false
       - key: PRAGYA_CORS_ORIGINS
         sync: false

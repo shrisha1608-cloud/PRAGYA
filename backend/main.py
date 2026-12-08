@@ -43,6 +43,7 @@ from backend.auth import (
     revoke_token,
 )
 from backend.config import (
+    ALLOW_REGISTRATION,
     CORS_ORIGINS,
     EMBEDDING_MODEL,
     ENVIRONMENT,
@@ -54,6 +55,7 @@ from backend.config import (
     QWEN_MODEL,
     RATE_LIMIT_REQUESTS,
     RATE_LIMIT_WINDOW_SECONDS,
+    TRUSTED_PROXY_HOPS,
     UPLOAD_DIR,
     configure_logging,
     validate_startup_config,
@@ -123,12 +125,32 @@ _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
 
+def _resolve_client_ip(request: Request) -> str:
+    """
+    Resolve client IP for rate limiting.
+    Ignores X-Forwarded-For unless TRUSTED_PROXY_HOPS > 0, taking the rightmost
+    untrusted hop so spoofed client-supplied X-Forwarded-For prefixes are ignored.
+    """
+    direct_ip = request.client.host if request.client else "unknown"
+    hops = int(TRUSTED_PROXY_HOPS)
+    if hops <= 0:
+        return direct_ip
+    xff = request.headers.get("x-forwarded-for", "")
+    if not xff:
+        return direct_ip
+    chain = [part.strip() for part in xff.split(",") if part.strip()]
+    if not chain:
+        return direct_ip
+    idx = max(0, len(chain) - hops)
+    return chain[idx]
+
+
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
     if request.url.path in {"/health", "/auth/status"}:
         return await call_next(request)
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _resolve_client_ip(request)
     now = time.monotonic()
     cutoff = now - RATE_LIMIT_WINDOW_SECONDS
 
@@ -303,6 +325,18 @@ def auth_status():
 
 @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
 def auth_register(payload: RegisterRequest, response: Response):
+    env_mode = os.getenv("PRAGYA_ENV", ENVIRONMENT).strip().lower()
+    allow_reg_env = os.getenv("PRAGYA_ALLOW_REGISTRATION")
+    allow_reg = (
+        allow_reg_env.strip().lower() in {"1", "true", "yes", "on"}
+        if allow_reg_env is not None
+        else (ALLOW_REGISTRATION if env_mode != "production" else False)
+    )
+    if env_mode == "production" and not allow_reg:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is disabled in production.",
+        )
     try:
         user = register_user(
             email=payload.email,
@@ -430,10 +464,12 @@ def get_document_page(source: str, page: int):
             "chunk_id": item.get("chunk_id"),
             "section": item.get("section", ""),
             "page": item.get("page"),
+            "pages": item.get("pages", [item.get("page")] if item.get("page") is not None else []),
             "text": item.get("text", ""),
         }
         for item in metadata
-        if str(item.get("source", "")) == source and item.get("page") == page
+        if str(item.get("source", "")) == source
+        and (item.get("page") == page or page in (item.get("pages") or []))
     ]
     if not matched:
         raise HTTPException(
@@ -642,7 +678,7 @@ def translate_claims_endpoint(
 
 
 @app.get("/search")
-def search_documents(q: str = ""):
+def search_documents(q: str = Query(default="", max_length=1000)):
     query = q.strip()
     if not query:
         return {"success": True, "query": query, "retrieval_status": "EMPTY_QUERY", "results": [], "count": 0}

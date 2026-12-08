@@ -254,9 +254,15 @@ def register_user(email: str, password: str, name: str, role: str = "user") -> D
         users = _load_users()
         if norm_email in users:
             raise FileExistsError("An account with this email already exists.")
-        # First registered account may be elevated to admin if no admin exists yet.
+        # In production, only PRAGYA_BOOTSTRAP_ADMIN_EMAIL may receive initial admin role.
+        # In development/test, the first registered account may be elevated if no admin exists.
+        env_mode = os.getenv("PRAGYA_ENV", "development").strip().lower()
+        bootstrap_admin = os.getenv("PRAGYA_BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
         has_admin = any(u.get("role") == "admin" for u in users.values())
-        assigned_role = role if (role == "user" or not has_admin) else "user"
+        if env_mode == "production":
+            assigned_role = "admin" if (role == "admin" and bootstrap_admin and norm_email == bootstrap_admin) else "user"
+        else:
+            assigned_role = role if (role == "user" or not has_admin) else "user"
         user_record = {
             "email": norm_email,
             "name": name.strip() or norm_email.split("@")[0],

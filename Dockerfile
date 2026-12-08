@@ -21,6 +21,11 @@ COPY eval ./eval
 COPY data/index ./data/index
 COPY data/state/eval_report.json ./data/state/eval_report.json
 
+RUN useradd --create-home --shell /bin/bash pragya \
+    && chown -R pragya:pragya /app
+
+USER pragya
+
 EXPOSE 8000
 
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]

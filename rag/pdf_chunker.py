@@ -847,12 +847,19 @@ def join_lines(lines):
     )
 
     # --------------------------------------------------------
-    # Repair words broken by PDF line wrapping.
+    # Repair words broken by PDF line wrapping (lowercase pairs only;
+    # preserve digit ranges such as 2024-25).
     # --------------------------------------------------------
 
     text = re.sub(
-        r"(\w)-\s+(\w)",
+        r"([a-z])-\s+([a-z])",
         r"\1\2",
+        text
+    )
+
+    text = re.sub(
+        r"(\d)-\s+(\d)",
+        r"\1-\2",
         text
     )
 
