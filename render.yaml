@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: pragya-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PRAGYA_ENV
+        value: production
+      - key: PRAGYA_JWT_SECRET
+        generateValue: true
+      - key: PRAGYA_OLLAMA_HOST
+        sync: false
+      - key: PRAGYA_CORS_ORIGINS
+        sync: false
+      - key: PRAGYA_EMBEDDING_MODEL
+        value: qwen3-embedding:0.6b
+      - key: PRAGYA_QWEN_MODEL
+        value: qwen3:4b

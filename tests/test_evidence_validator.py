@@ -27,7 +27,7 @@ def test_negation_contradiction_rejected():
     evidence = "Irregular bus services cause students to arrive late to school."
     claim = "Irregular bus services do not cause students to arrive late to school."
     res = validate_evidence(claim, evidence)
-    assert res["status"] == "UNSUPPORTED"
+    assert res["status"] == "CONTRADICTED"
     assert "negation_mismatch" in res["contradictions"]
 
 
@@ -35,7 +35,7 @@ def test_antonym_polarity_contradiction_rejected():
     evidence = "Rural school enrollment increased steadily across the district."
     claim = "Rural school enrollment decreased across the district."
     res = validate_evidence(claim, evidence)
-    assert res["status"] == "UNSUPPORTED"
+    assert res["status"] == "CONTRADICTED"
     assert "antonym_mismatch" in res["contradictions"]
 
 
@@ -43,7 +43,7 @@ def test_numerical_contradiction_rejected():
     evidence = "The district recorded 94% school attendance during the 2019 academic year."
     claim = "The district recorded 85% school attendance during the 2019 academic year."
     res = validate_evidence(claim, evidence)
-    assert res["status"] == "UNSUPPORTED"
+    assert res["status"] == "CONTRADICTED"
     assert "numerical_mismatch" in res["contradictions"]
 
 
@@ -59,7 +59,7 @@ def test_reversed_subject_object_relationship_rejected():
     evidence = "Irregular bus services reduce rural school attendance."
     claim = "Rural school attendance reduces irregular bus services."
     res = validate_evidence(claim, evidence)
-    assert res["status"] == "UNSUPPORTED"
+    assert res["status"] == "CONTRADICTED"
     assert "reversed_relation" in res["contradictions"]
 
 
@@ -70,14 +70,14 @@ def test_passive_vs_active_consistency_and_reversal():
 
     assert check_relation_direction(consistent_claim, evidence)["consistent"] is True
     assert check_relation_direction(reversed_claim, evidence)["consistent"] is False
-    assert validate_evidence(reversed_claim, evidence)["status"] == "UNSUPPORTED"
+    assert validate_evidence(reversed_claim, evidence)["status"] == "CONTRADICTED"
 
 
 def test_keyword_overlap_alone_does_not_assign_high_when_contradicted():
     evidence = "The policy makes midday meals mandatory in all government primary schools."
     claim = "The policy makes midday meals optional in all government primary schools."
     res = validate_evidence(claim, evidence)
-    assert res["status"] == "UNSUPPORTED"
+    assert res["status"] == "CONTRADICTED"
     assert res["strength"] == "NONE"
 
 
@@ -92,8 +92,8 @@ def test_multilingual_hindi_validation():
     res_num = validate_evidence(wrong_num_claim, evidence)
 
     assert res_ok["status"] == "SUPPORTED"
-    assert res_neg["status"] == "UNSUPPORTED"
-    assert res_num["status"] == "UNSUPPORTED"
+    assert res_neg["status"] == "CONTRADICTED"
+    assert res_num["status"] == "CONTRADICTED"
 
 
 def test_multilingual_tamil_validation():
@@ -102,7 +102,7 @@ def test_multilingual_tamil_validation():
     negated_claim = "கிராமப்புற பேருந்து சேவை தாமதத்தால் மாணவர்கள் பள்ளிக்கு தாமதமாக வருவதில்லை இல்லை."
 
     assert validate_evidence(supported_claim, evidence)["status"] == "SUPPORTED"
-    assert validate_evidence(negated_claim, evidence)["status"] == "UNSUPPORTED"
+    assert validate_evidence(negated_claim, evidence)["status"] == "CONTRADICTED"
 
 
 def test_multilingual_telugu_validation():
@@ -111,7 +111,7 @@ def test_multilingual_telugu_validation():
     negated_claim = "గ్రామీణ ప్రాంతాల్లో బస్సు సేవలు విద్యార్థులు పాఠశాలకు ఆలస్యంగా రావడానికి కారణం కాదు."
 
     assert validate_evidence(supported_claim, evidence)["status"] == "SUPPORTED"
-    assert validate_evidence(negated_claim, evidence)["status"] == "UNSUPPORTED"
+    assert validate_evidence(negated_claim, evidence)["status"] == "CONTRADICTED"
 
 
 def test_validate_claim_aggregates_conflicting_chunks():

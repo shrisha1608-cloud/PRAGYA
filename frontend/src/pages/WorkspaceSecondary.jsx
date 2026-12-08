@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { SUPPORTED_LANGUAGES, useI18n } from '../context/I18nContext'
 import { useAuth } from '../auth/AuthProvider'
-import { getDocuments, health, triggerReindex } from '../services/api'
+import { getDocuments, getMetrics, health, triggerReindex } from '../services/api'
 import GovernmentPageHeader from '../components/common/GovernmentPageHeader'
 import StatusBadge from '../components/common/StatusBadge'
 import { EmptyState, ErrorState, LoadingState } from '../components/common/StateBlocks'
@@ -35,14 +35,19 @@ function downloadTextFile(filename, content) {
 export function Insights() {
   const { t } = useI18n()
   const [docs, setDocs] = useState([])
+  const [metricsData, setMetricsData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let active = true
-    getDocuments()
-      .then(data => { if (active) setDocs(data.documents || []) })
-      .catch(err => { if (active) setError(err?.message || t('settings.healthFailed')) })
+    Promise.allSettled([getDocuments(), getMetrics()])
+      .then(([docRes, metRes]) => {
+        if (!active) return
+        if (docRes.status === 'fulfilled') setDocs(docRes.value.documents || [])
+        else setError(docRes.reason?.message || t('settings.healthFailed'))
+        if (metRes.status === 'fulfilled') setMetricsData(metRes.value)
+      })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [t])
@@ -52,18 +57,46 @@ export function Insights() {
   const totalChunks = indexed.reduce((s, d) => s + (Number(d.chunks) || 0), 0)
   const totalSections = indexed.reduce((s, d) => s + (Number(d.sections) || 0), 0)
 
+  const live = metricsData?.live_operational || null
+  const offline = metricsData?.offline_evaluation || null
+  const fmtPct = v => (typeof v === 'number' ? `${(v * 100).toFixed(1)}%` : '—')
+
   const exportSummary = () => {
-    const report = [
-      'PRAGYA — Live Evidence Library Summary',
+    const lines = [
+      'PRAGYA V3 — Knowledge Base, Operational & Evaluation Summary',
       '',
+      '=== Knowledge Base (Live) ===',
       `Indexed Documents: ${indexed.length}`,
       `Indexed Pages: ${totalPages}`,
-      `Evidence Chunks: ${totalChunks}`,
+      `Evidence Chunks / Vectors: ${totalChunks}`,
       `Detected Sections: ${totalSections}`,
-      '',
       ...indexed.map(d => `- ${d.title}: ${d.pages ?? 0} pages, ${d.chunks ?? 0} chunks`),
-    ].join('\n')
-    downloadTextFile('pragya-insights-summary.txt', report)
+    ]
+    if (live) {
+      lines.push(
+        '',
+        '=== Live Operational Telemetry ===',
+        `Total Queries: ${live.retrieval?.total_queries ?? 0}`,
+        `Successful Retrievals: ${live.retrieval?.successful_retrievals ?? 0}`,
+        `Abstentions: ${live.retrieval?.abstentions ?? 0}`,
+        `Verified Citations: ${live.citations?.verified ?? 0}`,
+        `Rejected Citations: ${live.citations?.rejected ?? 0}`,
+        `Claims Validated: ${live.claims?.total_validated ?? 0}`,
+      )
+    }
+    if (offline?.metrics) {
+      lines.push(
+        '',
+        `=== Offline Retrieval Benchmark (${offline.dataset_size} questions) ===`,
+        `Recall@1: ${fmtPct(offline.metrics.recall_at_1)}`,
+        `Recall@3: ${fmtPct(offline.metrics.recall_at_3)}`,
+        `Recall@5: ${fmtPct(offline.metrics.recall_at_5)}`,
+        `MRR: ${offline.metrics.mrr}`,
+        `Document Accuracy: ${fmtPct(offline.metrics.document_accuracy)}`,
+        `Abstention Accuracy: ${fmtPct(offline.metrics.abstention_accuracy)}`,
+      )
+    }
+    downloadTextFile('pragya-insights-summary.txt', lines.join('\n'))
   }
 
   return (
@@ -102,7 +135,7 @@ export function Insights() {
           </div>
         </section>
 
-        <div className="dashboard-grid">
+        <div className="dashboard-grid" style={{ marginBottom: 20 }}>
           <section className="surface-card">
             <div className="surface-card-header">
               <h2>{t('insights.chunkShareTitle')}</h2>
@@ -133,11 +166,115 @@ export function Insights() {
 
           <section className="surface-card">
             <div className="surface-card-header">
-              <h2>{t('insights.telemetryTitle')}</h2>
+              <h2>Live Operational Telemetry</h2>
+              <StatusBadge status="READY" label="Live Runtime" tone="success" />
             </div>
-            <EmptyState title={t('insights.telemetryEmptyTitle')} message={t('insights.telemetryEmptyMsg')} />
+            {loading ? (
+              <LoadingState message={t('insights.loading')} />
+            ) : !live || (live.retrieval?.total_queries === 0 && live.claims?.total_validated === 0) ? (
+              <EmptyState
+                title="No Live Queries Recorded Yet"
+                message="Run a search, Ask PRAGYA query, or claim validation to populate genuine runtime metrics."
+              />
+            ) : (
+              <div style={{ display: 'grid', gap: 10, fontSize: '0.88rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10 }}>
+                  <div style={{ padding: 10, background: 'var(--warm-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                    <span className="eyebrow" style={{ display: 'block' }}>Total Queries</span>
+                    <strong style={{ fontSize: '1.15rem', color: 'var(--navy-deep)' }}>{live.retrieval.total_queries}</strong>
+                  </div>
+                  <div style={{ padding: 10, background: 'var(--warm-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                    <span className="eyebrow" style={{ display: 'block' }}>Abstention Rate</span>
+                    <strong style={{ fontSize: '1.15rem', color: 'var(--navy-deep)' }}>{fmtPct(live.derived?.abstention_rate)}</strong>
+                  </div>
+                  <div style={{ padding: 10, background: 'var(--warm-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                    <span className="eyebrow" style={{ display: 'block' }}>Verified / Rejected Citations</span>
+                    <strong style={{ fontSize: '1.15rem', color: 'var(--navy-deep)' }}>
+                      {live.citations.verified} / {live.citations.rejected}
+                    </strong>
+                  </div>
+                  <div style={{ padding: 10, background: 'var(--warm-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                    <span className="eyebrow" style={{ display: 'block' }}>Avg /ask Latency</span>
+                    <strong style={{ fontSize: '1.15rem', color: 'var(--navy-deep)' }}>
+                      {live.derived?.avg_ask_latency_ms != null ? `${live.derived.avg_ask_latency_ms} ms` : '—'}
+                    </strong>
+                  </div>
+                </div>
+                <div style={{ padding: 10, background: 'var(--warm-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                  <span className="eyebrow" style={{ display: 'block', marginBottom: 4 }}>Claim Validation Outcomes ({live.claims.total_validated})</span>
+                  <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: '0.82rem' }}>
+                    <span>Supported: <strong>{live.claims.supported}</strong></span>
+                    <span>Partial: <strong>{live.claims.partially_supported}</strong></span>
+                    <span>Contradicted: <strong>{live.claims.contradicted}</strong></span>
+                    <span>Unsupported: <strong>{live.claims.unsupported}</strong></span>
+                  </div>
+                </div>
+              </div>
+            )}
           </section>
         </div>
+
+        <section className="surface-card">
+          <div className="surface-card-header">
+            <div>
+              <h2>Offline Retrieval Evaluation Benchmark</h2>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                Measured offline against ground-truth dataset — strictly separated from live operational metrics
+              </span>
+            </div>
+            {offline && (
+              <StatusBadge status="INDEXED" label={`${offline.dataset_size} Verified Queries`} tone="neutral" />
+            )}
+          </div>
+          {loading ? (
+            <LoadingState message={t('insights.loading')} />
+          ) : !offline?.metrics ? (
+            <EmptyState
+              title="No Offline Evaluation Report Found"
+              message="Run `python eval/run_retrieval_eval.py` to generate a verified benchmark report."
+            />
+          ) : (
+            <div style={{ display: 'grid', gap: 16 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
+                {[
+                  ['Recall@1', fmtPct(offline.metrics.recall_at_1)],
+                  ['Recall@3', fmtPct(offline.metrics.recall_at_3)],
+                  ['Recall@5', fmtPct(offline.metrics.recall_at_5)],
+                  ['MRR', Number(offline.metrics.mrr).toFixed(4)],
+                  ['Document Accuracy', fmtPct(offline.metrics.document_accuracy)],
+                  ['Page Accuracy', fmtPct(offline.metrics.page_accuracy)],
+                  ['Abstention Accuracy', fmtPct(offline.metrics.abstention_accuracy)],
+                ].map(([label, val]) => (
+                  <div key={label} style={{ padding: 12, background: 'var(--warm-white)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                    <span className="eyebrow" style={{ display: 'block' }}>{label}</span>
+                    <strong style={{ fontSize: '1.2rem', color: 'var(--navy-deep)' }}>{val}</strong>
+                  </div>
+                ))}
+              </div>
+
+              {offline.by_language && (
+                <div>
+                  <span className="eyebrow" style={{ display: 'block', marginBottom: 8 }}>Multilingual Retrieval Breakdown</span>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 10 }}>
+                    {Object.entries(offline.by_language).map(([code, stats]) => (
+                      <div key={code} style={{ padding: 10, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', fontSize: '0.84rem' }}>
+                        <strong style={{ color: 'var(--navy-deep)', textTransform: 'uppercase' }}>{code}</strong>
+                        <span style={{ color: 'var(--text-muted)' }}> ({stats.answerable} answerable)</span>
+                        <div style={{ marginTop: 4 }}>
+                          Recall@3: <strong>{fmtPct(stats.recall_at_3)}</strong> · MRR: <strong>{Number(stats.mrr).toFixed(2)}</strong>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                Generated: {offline.generated_at} · Index Generation {offline.index_health?.generation ?? '—'} · {offline.index_health?.indexed_vectors ?? '—'} vectors ({offline.duration_seconds}s)
+              </div>
+            </div>
+          )}
+        </section>
       </div>
     </>
   )

@@ -6,7 +6,7 @@ export function resolveTone(status = '') {
   const s = String(status).toUpperCase()
   if (s === 'SUPPORTED' || s === 'INDEXED' || s === 'READY' || s === 'AVAILABLE') return 'success'
   if (s === 'PARTIALLY_SUPPORTED' || s === 'PROCESSING' || s === 'PENDING') return 'warning'
-  if (s === 'UNSUPPORTED' || s === 'FAILED' || s === 'UNAVAILABLE') return 'danger'
+  if (s === 'UNSUPPORTED' || s === 'CONTRADICTED' || s === 'FAILED' || s === 'UNAVAILABLE') return 'danger'
   return 'neutral'
 }
 

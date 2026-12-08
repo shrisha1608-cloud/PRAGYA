@@ -58,6 +58,13 @@ from backend.config import (
     configure_logging,
     validate_startup_config,
 )
+from backend.metrics_store import (
+    get_live_metrics,
+    get_offline_eval_report,
+    record_ask_outcome,
+    record_claim_validation,
+    record_retrieval,
+)
 from backend.upload_store import (
     acquire_upload_slot,
     get_all_upload_states,
@@ -95,7 +102,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="PRAGYA API",
     description="Local evidence-grounded public policy intelligence API",
-    version="2.1.0",
+    version="3.0.0",
     lifespan=lifespan,
 )
 
@@ -396,6 +403,78 @@ def documents():
     return {"success": True, "documents": indexed, "count": len(indexed)}
 
 
+@app.get("/documents/{source}/page/{page}")
+def get_document_page(source: str, page: int):
+    """Return verified indexed passages for a specific document and page number."""
+    if page < 1:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Page number must be >= 1.")
+
+    from rag.pdf_vector_store import _resolve_active_files
+
+    _, metadata_path = _resolve_active_files()
+    if not metadata_path.exists():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No indexed documents available.")
+
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_public_error(exc)) from exc
+
+    matched = [
+        {
+            "chunk_id": item.get("chunk_id"),
+            "section": item.get("section", ""),
+            "page": item.get("page"),
+            "text": item.get("text", ""),
+        }
+        for item in metadata
+        if str(item.get("source", "")) == source and item.get("page") == page
+    ]
+    if not matched:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No indexed passages found for '{source}' page {page}.",
+        )
+
+    matched.sort(key=lambda c: c.get("chunk_id") if isinstance(c.get("chunk_id"), int) else 0)
+    return {
+        "success": True,
+        "source": source,
+        "page": page,
+        "chunk_count": len(matched),
+        "chunks": matched,
+        "full_text": "\n\n".join(c["text"] for c in matched if c.get("text")),
+    }
+
+
+@app.get("/metrics")
+def system_metrics():
+    """
+    Return genuine live operational telemetry strictly separated from
+    offline retrieval benchmark evaluation results.
+    """
+    from rag.pdf_vector_store import get_index_health
+
+    idx_health = get_index_health()
+    return {
+        "success": True,
+        "knowledge_base": {
+            "status": idx_health.get("status", "INDEX_LOAD_ERROR"),
+            "indexed_documents": idx_health.get("indexed_documents", 0),
+            "indexed_vectors": idx_health.get("indexed_vectors", 0),
+            "dimension": idx_health.get("dimension"),
+            "generation": idx_health.get("generation"),
+        },
+        "live_operational": get_live_metrics(),
+        "offline_evaluation": get_offline_eval_report(),
+        "system_health": {
+            "ollama": "AVAILABLE" if _ollama_available() else "UNAVAILABLE",
+            "qwen_model": QWEN_MODEL,
+            "embedding_model": EMBEDDING_MODEL,
+        },
+    }
+
+
 @app.post("/documents/upload", status_code=status.HTTP_202_ACCEPTED)
 async def upload_document(
     background_tasks: BackgroundTasks,
@@ -519,6 +598,12 @@ def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
     if result.get("error"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=result["error"])
 
+    latency_ms = round((time.perf_counter() - started) * 1000, 1)
+    try:
+        record_ask_outcome(result, latency_ms)
+    except Exception:
+        logger.debug("Non-fatal metrics recording error on /ask")
+
     return {
         "success": True,
         "question": question,
@@ -528,7 +613,7 @@ def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
         "evidence": result.get("evidence", []),
         "provenance": result.get("retrieved_sources", []),
         "status": result.get("overall_status", "UNSUPPORTED"),
-        "metadata": {"latency_ms": round((time.perf_counter() - started) * 1000, 1)},
+        "metadata": {"latency_ms": latency_ms},
     }
 
 
@@ -542,8 +627,17 @@ def search_documents(q: str = ""):
     try:
         diag = search_with_diagnostics(query, top_k=8, enable_rewrite=False)
     except Exception as error:
+        try:
+            record_retrieval("ERROR", failed=True)
+        except Exception:
+            pass
         logger.error("Search failed: %s", error)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_public_error(error)) from error
+
+    try:
+        record_retrieval(diag["status"])
+    except Exception:
+        pass
 
     results = []
     for item in diag["results"]:
@@ -592,6 +686,10 @@ def validate_claim(request: ClaimRequest, _user: dict = Depends(get_current_user
                 "provenance": [],
             }
         if diag["status"] == "NO_RELEVANT_EVIDENCE" or not evidence:
+            try:
+                record_claim_validation("UNSUPPORTED")
+            except Exception:
+                pass
             return {
                 "success": True,
                 "claim": claim,
@@ -603,6 +701,10 @@ def validate_claim(request: ClaimRequest, _user: dict = Depends(get_current_user
                 "provenance": [],
             }
         validation = validate_evidence_claim(claim, evidence)
+        try:
+            record_claim_validation(validation["status"])
+        except Exception:
+            pass
     except Exception as error:
         logger.error("Claim validation failed: %s", error)
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=_public_error(error)) from error

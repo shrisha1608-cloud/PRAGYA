@@ -32,6 +32,7 @@ from rag.evidence_validator import (
     split_sentences,
     validate_claim as validate_claim_against_evidence,
 )
+from rag.language_utils import detect_language
 from rag.pdf_retriever import search_with_diagnostics
 
 logger = logging.getLogger("pragya.engine")
@@ -190,7 +191,7 @@ def verify_citations(
             finding_text = raw_finding
             if finding_text:
                 check = validate_claim_against_evidence(finding_text, [chunk])
-                if check["status"] == "UNSUPPORTED":
+                if check["status"] in {"UNSUPPORTED", "CONTRADICTED"}:
                     # Replace unverified finding with an authoritative excerpt from the chunk
                     finding_text = chunk_text[:320].strip()
             else:
@@ -302,6 +303,12 @@ def _compute_overall_status_and_confidence(
     if all(s == "SUPPORTED" for s in statuses):
         overall_status = "SUPPORTED"
         confidence = "HIGH" if all(st == "HIGH" for st in strengths) else "MEDIUM"
+    elif all(s == "CONTRADICTED" for s in statuses):
+        overall_status = "CONTRADICTED"
+        confidence = "LOW"
+    elif any(s == "CONTRADICTED" for s in statuses):
+        overall_status = "PARTIALLY_SUPPORTED" if any(s == "SUPPORTED" for s in statuses) else "CONTRADICTED"
+        confidence = "LOW"
     elif all(s == "UNSUPPORTED" for s in statuses):
         overall_status = "UNSUPPORTED"
         confidence = "LOW"
@@ -312,11 +319,49 @@ def _compute_overall_status_and_confidence(
     return overall_status, confidence
 
 
+def _build_cross_document_analysis(
+    verified_evidence: List[Dict],
+    validated_claims: List[Dict],
+) -> Tuple[List[Dict], Dict]:
+    """Group verified evidence by source document and summarize multi-document synthesis."""
+    grouped: Dict[str, List[Dict]] = {}
+    for item in verified_evidence:
+        src = str(item.get("source") or "Unknown source")
+        grouped.setdefault(src, []).append(item)
+
+    evidence_by_document: List[Dict] = []
+    for src, items in grouped.items():
+        pages = sorted({int(i["page"]) for i in items if isinstance(i.get("page"), int)})
+        evidence_by_document.append({
+            "source": src,
+            "pages": pages,
+            "chunk_count": len(items),
+            "items": items,
+        })
+
+    conflicting_claims = [c["claim"] for c in validated_claims if c.get("status") == "CONTRADICTED"]
+    analysis = {
+        "multi_document": len(evidence_by_document) > 1,
+        "document_count": len(evidence_by_document),
+        "documents_compared": [g["source"] for g in evidence_by_document],
+        "has_conflicts": len(conflicting_claims) > 0,
+        "conflicting_claims": conflicting_claims,
+    }
+    return evidence_by_document, analysis
+
+
 # =============================================================
 # ABSTENTION RESPONSE
 # =============================================================
 
-def _abstention_response(query: str, retrieval_status: str, diag: Dict) -> Dict:
+def _abstention_response(
+    query: str,
+    retrieval_status: str,
+    diag: Dict,
+    detected_language: str = "en",
+    is_code_mixed: bool = False,
+    response_language: str = "en",
+) -> Dict:
     if retrieval_status in {"NO_INDEX", "NO_DOCUMENTS"}:
         message = (
             "No indexed policy documents are available yet. "
@@ -331,8 +376,19 @@ def _abstention_response(query: str, retrieval_status: str, diag: Dict) -> Dict:
     return {
         "abstained": True,
         "retrieval_status": retrieval_status,
+        "detected_language": detected_language,
+        "response_language": response_language,
+        "is_code_mixed": is_code_mixed,
         "potential_issue": message,
         "evidence": [],
+        "evidence_by_document": [],
+        "cross_document_analysis": {
+            "multi_document": False,
+            "document_count": 0,
+            "documents_compared": [],
+            "has_conflicts": False,
+            "conflicting_claims": [],
+        },
         "connection": message,
         "historical_signal": "NONE",
         "potential_policy_gap": "NONE",
@@ -367,6 +423,17 @@ def analyze(query: str, language: str = "en") -> Dict:
     if not cleaned_query:
         return {"error": "Query cannot be empty.", "retrieved_sources": []}
 
+    lang_info = detect_language(cleaned_query)
+    detected_lang = lang_info.get("language", "en")
+    is_code_mixed = bool(lang_info.get("is_code_mixed", False))
+    requested_lang = (language or "en").strip().lower()
+    if requested_lang in {"hi", "ta", "te"}:
+        response_lang = requested_lang
+    elif requested_lang == "auto" or detected_lang in {"hi", "ta", "te"}:
+        response_lang = detected_lang
+    else:
+        response_lang = "en"
+
     # ---------------------------------------------------------
     # STEP 1: RETRIEVE EVIDENCE WITH RELEVANCE THRESHOLDS
     # ---------------------------------------------------------
@@ -379,7 +446,14 @@ def analyze(query: str, language: str = "en") -> Dict:
     results = diag["results"]
 
     if retrieval_status in {"NO_INDEX", "NO_DOCUMENTS", "NO_RELEVANT_EVIDENCE"} or not results:
-        return _abstention_response(cleaned_query, retrieval_status, diag)
+        return _abstention_response(
+            cleaned_query,
+            retrieval_status,
+            diag,
+            detected_language=detected_lang,
+            is_code_mixed=is_code_mixed,
+            response_language=response_lang,
+        )
 
     # ---------------------------------------------------------
     # STEP 2: CONSTRUCT EVIDENCE CONTEXT
@@ -396,12 +470,19 @@ def analyze(query: str, language: str = "en") -> Dict:
         )
     evidence_text = "\n\n".join(evidence_parts)
 
-    target_lang = _LANGUAGE_NAMES.get((language or "en").strip().lower(), "English")
+    target_lang = _LANGUAGE_NAMES.get(response_lang, "English")
     lang_rule = (
         f"7. Write explanatory fields (potential_issue, connection, historical_signal, potential_policy_gap, what_to_investigate_next) in {target_lang}, "
-        "while preserving exact verbatim source quotations in their original document language."
+        "while preserving official policy/scheme names, numbers, dates, and exact verbatim source quotations in their original document language."
         if target_lang != "English"
-        else "7. Keep explanations concise and grounded in English."
+        else "7. Keep explanations concise and grounded in English, preserving exact numbers, dates, and official policy terms."
+    )
+
+    distinct_docs = sorted({str(item.get("source", "")) for item in results if item.get("source")})
+    cross_doc_rule = (
+        f"8. Multiple documents were retrieved ({', '.join(distinct_docs)}). Attribute each finding to its specific document and explicitly note any differences or conflicts across documents."
+        if len(distinct_docs) > 1
+        else "8. State clearly if any aspect of the user's question is missing from the retrieved passages rather than speculating."
     )
 
     prompt = f"""You are PRAGYA, an evidence-grounded public policy intelligence engine.
@@ -418,9 +499,10 @@ RULES:
 2. Do not invent facts, dates, statistics, organizations, locations, or events.
 3. Every citation MUST use an exact source, page, and chunk_id from RETRIEVED EVIDENCE.
 4. Include an exact verbatim "quote" copied from the referenced chunk text.
-5. Clearly distinguish evidence from inference.
+5. Clearly distinguish direct facts from inference; never speculate when evidence is missing.
 6. Return exactly one valid JSON object, with no Markdown, no code fences, and no <think> tags.
 {lang_rule}
+{cross_doc_rule}
 
 Use this exact JSON structure:
 {{
@@ -488,6 +570,10 @@ Use this exact JSON structure:
         validated_claims,
         results,
     )
+    evidence_by_document, cross_document_analysis = _build_cross_document_analysis(
+        verified_evidence,
+        validated_claims,
+    )
 
     retrieved_sources = [
         {
@@ -505,8 +591,13 @@ Use this exact JSON structure:
     return {
         "abstained": False,
         "retrieval_status": "OK",
+        "detected_language": detected_lang,
+        "response_language": response_lang,
+        "is_code_mixed": is_code_mixed,
         "potential_issue": str(parsed.get("potential_issue") or "Not identified"),
         "evidence": verified_evidence,
+        "evidence_by_document": evidence_by_document,
+        "cross_document_analysis": cross_document_analysis,
         "connection": str(parsed.get("connection") or ""),
         "historical_signal": str(parsed.get("historical_signal") or "NONE"),
         "potential_policy_gap": str(parsed.get("potential_policy_gap") or "NONE"),

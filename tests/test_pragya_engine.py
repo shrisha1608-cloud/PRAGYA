@@ -154,9 +154,9 @@ def test_analyze_overrides_llm_claim_status_with_server_validation(monkeypatch):
     result = engine.analyze("How does transport affect attendance?")
     assert result["abstained"] is False
     assert result["verification"]["rejected_citations"] == 1
-    # Claim 1 (50% vs 94%) must be rejected server-side -> overall_status downgraded
+    # Claim 1 (50% vs 94%) must be flagged CONTRADICTED server-side -> overall_status downgraded
     statuses = {c["claim"]: c["status"] for c in result["claims"]}
-    assert statuses["Attendance was recorded at 50%."] == "UNSUPPORTED"
+    assert statuses["Attendance was recorded at 50%."] == "CONTRADICTED"
     assert statuses["Irregular transport causes students to arrive late to school."] == "SUPPORTED"
     assert result["overall_status"] == "PARTIALLY_SUPPORTED"
 

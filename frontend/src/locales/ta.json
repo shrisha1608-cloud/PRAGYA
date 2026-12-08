@@ -262,6 +262,7 @@
   "status": {
     "SUPPORTED": "ஆதரிக்கப்பட்டது",
     "PARTIALLY_SUPPORTED": "பகுதியாக ஆதரிக்கப்பட்டது",
+    "CONTRADICTED": "முரண்பட்டது",
     "UNSUPPORTED": "ஆதரிக்கப்படவில்லை",
     "INDEXED": "அட்டவணைப்படுத்தப்பட்டது",
     "PROCESSING": "செயலாக்கத்தில்",

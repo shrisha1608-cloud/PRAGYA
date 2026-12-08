@@ -262,6 +262,7 @@
   "status": {
     "SUPPORTED": "Supported",
     "PARTIALLY_SUPPORTED": "Partially Supported",
+    "CONTRADICTED": "Contradicted",
     "UNSUPPORTED": "Unsupported",
     "INDEXED": "Indexed",
     "PROCESSING": "Processing",

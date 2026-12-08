@@ -262,6 +262,7 @@
   "status": {
     "SUPPORTED": "समर्थित",
     "PARTIALLY_SUPPORTED": "आंशिक रूप से समर्थित",
+    "CONTRADICTED": "खंडित",
     "UNSUPPORTED": "असमर्थित",
     "INDEXED": "अनुक्रमित",
     "PROCESSING": "प्रक्रियाधीन",

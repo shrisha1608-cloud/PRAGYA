@@ -262,6 +262,7 @@
   "status": {
     "SUPPORTED": "మద్దతు ఉంది",
     "PARTIALLY_SUPPORTED": "పాక్షికంగా మద్దతు ఉంది",
+    "CONTRADICTED": "విరుద్ధం",
     "UNSUPPORTED": "మద్దతు లేదు",
     "INDEXED": "ఇండెక్స్ చేయబడింది",
     "PROCESSING": "ప్రాసెస్ అవుతోంది",

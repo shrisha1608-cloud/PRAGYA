@@ -174,3 +174,11 @@ export function health() {
 export function searchPragya(query) {
   return request(`/search?q=${encodeURIComponent(query)}`)
 }
+
+export function getDocumentPage(source, page) {
+  return request(`/documents/${encodeURIComponent(source)}/page/${encodeURIComponent(page)}`)
+}
+
+export function getMetrics() {
+  return request('/metrics', { skipAuthRedirect: true })
+}

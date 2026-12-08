@@ -32,6 +32,7 @@ from backend.config import (
 )
 from rag.embedding_model import embed_text as shared_embed_text
 from rag.evidence_validator import tokenize as unicode_tokenize
+from rag.language_utils import detect_language, is_cross_document_query
 from rag.pdf_vector_store import (
     INDEX_PATH as _STORE_INDEX_PATH,
     MANIFEST_PATH as _STORE_MANIFEST_PATH,
@@ -329,6 +330,10 @@ def search_with_diagnostics(
     semantic_query = generate_semantic_query(original_query, enable_rewrite=enable_rewrite)
     candidate_pool = build_candidate_pool(index, original_query, semantic_query)
 
+    lang_info = detect_language(original_query)
+    cross_lingual_query = lang_info["non_latin_ratio"] >= 0.25
+    wants_multi_doc = is_cross_document_query(original_query)
+
     all_scored: List[Dict] = []
     for index_id, scores in candidate_pool.items():
         if index_id >= len(metadata):
@@ -342,6 +347,9 @@ def search_with_diagnostics(
             keyword_overlap(semantic_query, text) if semantic_query != original_query else 0.0,
         )
         hybrid_score = SEMANTIC_WEIGHT * semantic_score + KEYWORD_WEIGHT * keyword_score
+        # Do not penalize cross-script (HI/TA/TE -> EN) semantic matches by 30% for zero lexical overlap.
+        if cross_lingual_query and keyword_score == 0.0:
+            hybrid_score = max(hybrid_score, 0.90 * semantic_score)
 
         all_scored.append({
             "vector_id": item.get("vector_id", index_id),
@@ -375,14 +383,46 @@ def search_with_diagnostics(
             "filtered_out_count": filtered_out,
             "max_semantic_score": max_sem,
             "max_hybrid_score": max_hyb,
+            "query_language": lang_info["language"],
+            "is_code_mixed": lang_info["is_code_mixed"],
         }
+
+    # Phase 6: For cross-document / comparative queries, ensure diverse document representation
+    # when multiple documents have relevant chunks passing thresholds.
+    if wants_multi_doc and top_k >= 2:
+        selected: List[Dict] = []
+        seen_sources: set[str] = set()
+        # First pass: take the highest-scoring chunk from each distinct relevant document
+        for r in relevant:
+            src = r.get("source", "")
+            if src not in seen_sources:
+                selected.append(r)
+                seen_sources.add(src)
+                if len(selected) >= top_k:
+                    break
+        # Second pass: fill remaining slots by hybrid_score
+        if len(selected) < top_k:
+            selected_ids = {(r.get("source"), r.get("chunk_id")) for r in selected}
+            for r in relevant:
+                key = (r.get("source"), r.get("chunk_id"))
+                if key not in selected_ids:
+                    selected.append(r)
+                    selected_ids.add(key)
+                    if len(selected) >= top_k:
+                        break
+        final_results = selected
+    else:
+        final_results = relevant[:top_k]
 
     return {
         "status": "OK",
-        "results": relevant[:top_k],
+        "results": final_results,
         "filtered_out_count": filtered_out,
         "max_semantic_score": max_sem,
         "max_hybrid_score": max_hyb,
+        "query_language": lang_info["language"],
+        "is_code_mixed": lang_info["is_code_mixed"],
+        "distinct_documents": len({r.get("source") for r in final_results if r.get("source")}),
     }
 
 

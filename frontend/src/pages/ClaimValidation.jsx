@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
-import { ArrowRight, ChevronDown, FileText, Info } from 'lucide-react'
+import { ArrowRight, ChevronDown, ExternalLink, FileText, Info } from 'lucide-react'
 import { SUPPORTED_LANGUAGES, useI18n } from '../context/I18nContext'
 import { validateClaim } from '../services/api'
 import GovernmentPageHeader from '../components/common/GovernmentPageHeader'
+import SourceInspectorModal from '../components/common/SourceInspectorModal'
 import StatusBadge from '../components/common/StatusBadge'
 import { EmptyState, ErrorState, LoadingState } from '../components/common/StateBlocks'
 
@@ -14,6 +15,7 @@ export default function ClaimValidation() {
   const [error, setError] = useState('')
   const [result, setResult] = useState(null)
   const [expandedIdx, setExpandedIdx] = useState(null)
+  const [inspectedSource, setInspectedSource] = useState(null)
 
   const handleValidate = async e => {
     e.preventDefault()
@@ -139,17 +141,28 @@ export default function ClaimValidation() {
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                             <FileText size={13} /> {src.source} · {t('dashboard.colPages')} {src.page ?? '—'}
                           </span>
-                          {src.text && src.text !== src.finding && (
-                            <button
-                              type="button"
-                              className="btn btn-ghost btn-sm"
-                              onClick={() => setExpandedIdx(v => (v === idx ? null : idx))}
-                              aria-expanded={expandedIdx === idx}
-                            >
-                              {expandedIdx === idx ? t('claims.hidePassage') : t('claims.fullPassage')}
-                              <ChevronDown size={13} style={{ transform: expandedIdx === idx ? 'rotate(180deg)' : 'none' }} />
-                            </button>
-                          )}
+                          <div style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                            {src.source && src.page && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => setInspectedSource({ source: src.source, page: src.page, quote: src.finding || '' })}
+                              >
+                                <ExternalLink size={12} /> Inspect Page
+                              </button>
+                            )}
+                            {src.text && src.text !== src.finding && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                onClick={() => setExpandedIdx(v => (v === idx ? null : idx))}
+                                aria-expanded={expandedIdx === idx}
+                              >
+                                {expandedIdx === idx ? t('claims.hidePassage') : t('claims.fullPassage')}
+                                <ChevronDown size={13} style={{ transform: expandedIdx === idx ? 'rotate(180deg)' : 'none' }} />
+                              </button>
+                            )}
+                          </div>
                         </div>
                         {expandedIdx === idx && src.text && (
                           <p style={{ marginTop: 8, marginBottom: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
@@ -165,6 +178,14 @@ export default function ClaimValidation() {
           </section>
         </div>
       </div>
+      {inspectedSource && (
+        <SourceInspectorModal
+          source={inspectedSource.source}
+          page={inspectedSource.page}
+          highlightQuote={inspectedSource.quote}
+          onClose={() => setInspectedSource(null)}
+        />
+      )}
     </>
   )
 }

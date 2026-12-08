@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { ArrowRight, BookOpen, Info, ShieldCheck, Target } from 'lucide-react'
+import { ArrowRight, BookOpen, ExternalLink, Info, Layers, ShieldCheck, Target } from 'lucide-react'
 import { SUPPORTED_LANGUAGES, useI18n } from '../context/I18nContext'
 import { askPragya } from '../services/api'
 import GovernmentPageHeader from '../components/common/GovernmentPageHeader'
+import SourceInspectorModal from '../components/common/SourceInspectorModal'
 import StatusBadge from '../components/common/StatusBadge'
 import { EmptyState, ErrorState, LoadingState } from '../components/common/StateBlocks'
 
@@ -21,6 +22,7 @@ export default function AskPragya() {
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
+  const [inspectedSource, setInspectedSource] = useState(null)
 
   const submit = async q => {
     const final = (q ?? question).trim()
@@ -133,6 +135,9 @@ export default function AskPragya() {
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <StatusBadge status={result.overall_status} />
                   {result.confidence && <StatusBadge status={result.confidence} label={t('ask.confidence', { level: result.confidence })} tone="neutral" />}
+                  {result.response_language && result.response_language !== 'en' && (
+                    <StatusBadge status="LANG" label={`Lang: ${String(result.response_language).toUpperCase()}${result.is_code_mixed ? ' (Mixed)' : ''}`} tone="neutral" />
+                  )}
                 </div>
               </div>
 
@@ -149,6 +154,22 @@ export default function AskPragya() {
                   <p style={{ margin: '4px 0 0', fontSize: '0.88rem' }}>{result.potential_policy_gap || 'NONE'}</p>
                 </div>
               </div>
+
+              {result.cross_document_analysis?.multi_document && (
+                <div style={{ marginTop: 14, padding: 12, borderRadius: 'var(--radius-sm)', background: 'var(--sandstone-soft)', border: '1px solid var(--border-subtle)', fontSize: '0.86rem' }}>
+                  <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--navy-deep)' }}>
+                    <Layers size={15} /> Cross-Document Synthesis ({result.cross_document_analysis.document_count} documents)
+                  </strong>
+                  <div style={{ marginTop: 4, color: 'var(--text-body)' }}>
+                    Sources compared: {(result.cross_document_analysis.documents_compared || []).join(' · ')}
+                  </div>
+                  {result.cross_document_analysis.has_conflicts && (
+                    <div style={{ marginTop: 6, color: '#991b1b', fontWeight: 600 }}>
+                      Conflicting claims detected across retrieved evidence — review claim statuses below.
+                    </div>
+                  )}
+                </div>
+              )}
 
               {result.what_to_investigate_next && (
                 <div style={{ marginTop: 16, display: 'flex', gap: 10, alignItems: 'flex-start', padding: 14, background: 'var(--ashoka-soft)', borderRadius: 'var(--radius-sm)' }}>
@@ -197,9 +218,20 @@ export default function AskPragya() {
               {(result.evidence || []).map((ev, idx) => (
                 <div className="evidence-quote-box" key={idx}>
                   <blockquote>“{ev.quote || ev.finding || ev.text}”</blockquote>
-                  <div className="evidence-quote-meta">
-                    {t('ask.sourceMeta', { source: ev.source, page: ev.page ?? '—', chunk: ev.chunk_id ?? '—' })}
-                    {ev.section ? ` · ${ev.section}` : ''}
+                  <div className="evidence-quote-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                    <span>
+                      {t('ask.sourceMeta', { source: ev.source, page: ev.page ?? '—', chunk: ev.chunk_id ?? '—' })}
+                      {ev.section ? ` · ${ev.section}` : ''}
+                    </span>
+                    {ev.source && ev.page && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => setInspectedSource({ source: ev.source, page: ev.page, quote: ev.quote || ev.finding || '' })}
+                      >
+                        <ExternalLink size={12} /> Inspect Source Page
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -207,6 +239,15 @@ export default function AskPragya() {
           </div>
         )}
       </div>
+
+      {inspectedSource && (
+        <SourceInspectorModal
+          source={inspectedSource.source}
+          page={inspectedSource.page}
+          highlightQuote={inspectedSource.quote}
+          onClose={() => setInspectedSource(null)}
+        />
+      )}
     </>
   )
 }

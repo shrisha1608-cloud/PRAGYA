@@ -1,0 +1,352 @@
+[
+  {
+    "id": "Q01",
+    "category": "direct_factual",
+    "language": "en",
+    "question": "What are the primary indicators used to assess education access in the district development report?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [1, 2],
+    "expected_evidence": "Current monitoring emphasizes enrollment and attendance rates as key indicators of education access.",
+    "answerable": true
+  },
+  {
+    "id": "Q02",
+    "category": "numerical",
+    "language": "en",
+    "question": "What percentage school attendance did the district record during the current academic year?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [2],
+    "expected_evidence": "The district recorded 94% school attendance during the current academic year.",
+    "answerable": true
+  },
+  {
+    "id": "Q03",
+    "category": "historical",
+    "language": "en",
+    "question": "In which year was a similar transportation-related education access issue documented in the historical district report?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [3],
+    "expected_evidence": "A similar transportation-related education access issue was documented in the district in 2019.",
+    "answerable": true
+  },
+  {
+    "id": "Q04",
+    "category": "direct_factual",
+    "language": "en",
+    "question": "Why did parents from multiple villages report that students frequently arrive late to school?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [4],
+    "expected_evidence": "Parents from multiple villages reported that students frequently arrive late to school because of irregular bus services.",
+    "answerable": true
+  },
+  {
+    "id": "Q05",
+    "category": "direct_factual",
+    "language": "en",
+    "question": "What happened to rural bus routes serving remote villages according to the transport department report?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [5],
+    "expected_evidence": "Several rural bus routes serving remote villages experienced service reductions during the current academic period.",
+    "answerable": true
+  },
+  {
+    "id": "Q06",
+    "category": "institutional",
+    "language": "en",
+    "question": "Which national dataset provides the primary statistical base for NITI Aayog's analysis of India's school education system?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [36],
+    "expected_evidence": "The Unified District Information System for Education Plus (UDISE+) provides the primary statistical base.",
+    "answerable": true
+  },
+  {
+    "id": "Q07",
+    "category": "numerical",
+    "language": "en",
+    "question": "What percentage of students at the middle stage can perform at grade level in social science?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [124],
+    "expected_evidence": "40% students at the middle stage can perform at grade level in social science.",
+    "answerable": true
+  },
+  {
+    "id": "Q08",
+    "category": "numerical",
+    "language": "en",
+    "question": "What percentage of SC, ST, OBC, and General category students demonstrated middle-stage mathematics proficiency?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [142],
+    "expected_evidence": "33% of SC, 33% of ST students and 39% OBC students demonstrated proficiency, compared to 48% among students from the Other/General category.",
+    "answerable": true
+  },
+  {
+    "id": "Q09",
+    "category": "numerical",
+    "language": "en",
+    "question": "What did the ratio peak at in 2020-21 and recover to by 2024-25 in Figure 3.33?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [91],
+    "expected_evidence": "Crossing 78% by 2018-19 and peaking at 81.5% in 2020-21, recovering to 81.3% by 2024-25.",
+    "answerable": true
+  },
+  {
+    "id": "Q10",
+    "category": "numerical",
+    "language": "en",
+    "question": "How many sets of question papers with randomized sequencing was each press tasked with producing?",
+    "expected_documents": ["077194aa2083f03594da53e3723382ad.pdf"],
+    "expected_pages": [124],
+    "expected_evidence": "Each press was tasked with producing twenty-four sets of question papers with randomized sequencing, overseen by two officers.",
+    "answerable": true
+  },
+  {
+    "id": "Q11",
+    "category": "policy_recommendation",
+    "language": "en",
+    "question": "What is Mission Teachers 2030 proposed to eliminate in the NITI Aayog report?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [186],
+    "expected_evidence": "Launch a Mission Teachers 2030 to eliminate subject-wise shortages through fast-track recruitment, digital screening, and regular TET and competency tests.",
+    "answerable": true
+  },
+  {
+    "id": "Q12",
+    "category": "policy_recommendation",
+    "language": "en",
+    "question": "How should states shift pedagogy from textbook completion according to the NITI Aayog report?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [200],
+    "expected_evidence": "Shift from textbook completion to foundational mastery and level-based instruction around actual student readiness.",
+    "answerable": true
+  },
+  {
+    "id": "Q13",
+    "category": "policy_recommendation",
+    "language": "en",
+    "question": "What is recommended for mainstreaming vocational and skill education within schooling?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [212],
+    "expected_evidence": "Mainstream vocational education as an aspirational and integrated pathway in schooling in line with NEP 2020.",
+    "answerable": true
+  },
+  {
+    "id": "Q14",
+    "category": "policy_recommendation",
+    "language": "en",
+    "question": "What digital system is recommended for real-time teacher vacancy tracking?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [176],
+    "expected_evidence": "Initiate a digital Human Resource Management Information System (HRMIS) for real-time vacancy tracking.",
+    "answerable": true
+  },
+  {
+    "id": "Q15",
+    "category": "institutional",
+    "language": "en",
+    "question": "Which research and analysis team authored the School Education System in India report?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [2],
+    "expected_evidence": "Research and Analysis Team, NITI Aayog (Dr. Sonia Pant, Dr. Shashank Shah, Ms. Nisha Sharma, Ms. Tarini Gupta).",
+    "answerable": true
+  },
+  {
+    "id": "Q16",
+    "category": "institutional",
+    "language": "en",
+    "question": "What did the High-Level Committee recommend regarding NTA staff training programs?",
+    "expected_documents": ["077194aa2083f03594da53e3723382ad.pdf"],
+    "expected_pages": [163],
+    "expected_evidence": "Consider the viability of NTA conducting comprehensive training programs for all staff involved.",
+    "answerable": true
+  },
+  {
+    "id": "Q17",
+    "category": "institutional",
+    "language": "en",
+    "question": "What role did the committee propose for STCs as Digital Literacy Training Centers?",
+    "expected_documents": ["077194aa2083f03594da53e3723382ad.pdf"],
+    "expected_pages": [59],
+    "expected_evidence": "These STCs may also serve the purpose of Digital Literacy Training Centers (DLTC) and drive Adult Literacy Campaigns.",
+    "answerable": true
+  },
+  {
+    "id": "Q18",
+    "category": "direct_factual",
+    "language": "en",
+    "question": "What reading initiatives were introduced in schools including English and Telugu library periods?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [174],
+    "expected_evidence": "Schools created reading corners, book banks, two daily library periods in English and Telugu, community reading centres, and Reading Melas.",
+    "answerable": true
+  },
+  {
+    "id": "Q19",
+    "category": "direct_factual",
+    "language": "en",
+    "question": "What constrains the integration of skilling with schooling in India?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [157],
+    "expected_evidence": "Constrained by fragmented certification, weak progression pathways, absence of uniform national standards and credit transfer mechanisms.",
+    "answerable": true
+  },
+  {
+    "id": "Q20",
+    "category": "direct_factual",
+    "language": "en",
+    "question": "What should national entrance exams test to eliminate the need for coaching under NEP alignment?",
+    "expected_documents": ["077194aa2083f03594da53e3723382ad.pdf"],
+    "expected_pages": [91],
+    "expected_evidence": "These exams should test conceptual understanding and the ability to apply knowledge and aim to eliminate the need for coaching.",
+    "answerable": true
+  },
+  {
+    "id": "Q21",
+    "category": "historical",
+    "language": "en",
+    "question": "Which Supreme Court cases such as Shyam Kumar 2010 and Kalaimani 2021 are cited in the NTA committee report?",
+    "expected_documents": ["077194aa2083f03594da53e3723382ad.pdf"],
+    "expected_pages": [138],
+    "expected_evidence": "Shyam Kumar (2010) 6 SCC 614, Gohil (2017) 13 SCC 621, and Kalaimani (2021) 16 SCC 217.",
+    "answerable": true
+  },
+  {
+    "id": "Q22",
+    "category": "multi_page",
+    "language": "en",
+    "question": "How do irregular rural bus services connect to parent feedback and historical 2019 attendance concerns?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [3, 4, 5],
+    "expected_evidence": "Service reductions on rural bus routes (p.5), parent feedback on late arrivals (p.4), and a similar 2019 issue (p.3).",
+    "answerable": true
+  },
+  {
+    "id": "Q23",
+    "category": "multi_page",
+    "language": "en",
+    "question": "What UDISE+ statistical base and school complex dashboards are discussed in the NITI Aayog report?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [36, 166],
+    "expected_evidence": "UDISE+ provides the primary statistical base (p.36) and school complex-wise dashboards track attendance and retention (p.166).",
+    "answerable": true
+  },
+  {
+    "id": "Q24",
+    "category": "multi_document",
+    "language": "en",
+    "question": "Compare NEP 2020 education reform recommendations across the NITI Aayog school education report and the NTA entrance testing committee report.",
+    "expected_documents": ["School-Education-System-in-India.pdf", "077194aa2083f03594da53e3723382ad.pdf"],
+    "expected_pages": [91, 200, 212],
+    "expected_evidence": "Conceptual understanding without coaching (NTA p.91) and foundational mastery / vocational pathways under NEP 2020 (NITI p.200, 212).",
+    "answerable": true
+  },
+  {
+    "id": "Q25",
+    "category": "multi_document",
+    "language": "en",
+    "question": "What do the district education access brief and the NITI Aayog report say about monitoring student attendance?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf", "School-Education-System-in-India.pdf"],
+    "expected_pages": [1, 2, 166],
+    "expected_evidence": "District monitoring emphasizes attendance rates (p.1-2) while NITI Aayog recommends UDISE+ school complex dashboards for attendance and retention (p.166).",
+    "answerable": true
+  },
+  {
+    "id": "Q26",
+    "category": "insufficient_evidence",
+    "language": "en",
+    "question": "What is the exact 2027 municipal property tax rate in Bengaluru?",
+    "expected_documents": [],
+    "expected_pages": [],
+    "expected_evidence": "",
+    "answerable": false
+  },
+  {
+    "id": "Q27",
+    "category": "insufficient_evidence",
+    "language": "en",
+    "question": "What was the total crude oil import volume of India in metric tonnes during February 2026?",
+    "expected_documents": [],
+    "expected_pages": [],
+    "expected_evidence": "",
+    "answerable": false
+  },
+  {
+    "id": "Q28",
+    "category": "unrelated",
+    "language": "en",
+    "question": "Explain quantum chromodynamics and black hole Hawking radiation on Mars colonies.",
+    "expected_documents": [],
+    "expected_pages": [],
+    "expected_evidence": "",
+    "answerable": false
+  },
+  {
+    "id": "Q29",
+    "category": "unrelated",
+    "language": "en",
+    "question": "How do you bake a sourdough baguette with rosemary and olive oil?",
+    "expected_documents": [],
+    "expected_pages": [],
+    "expected_evidence": "",
+    "answerable": false
+  },
+  {
+    "id": "Q30",
+    "category": "multilingual_hi",
+    "language": "hi",
+    "question": "ग्रामीण क्षेत्रों में अनियमित बस सेवाओं के कारण छात्र स्कूल देर से क्यों पहुँचते हैं?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [4, 5],
+    "expected_evidence": "Parents from multiple villages reported that students frequently arrive late to school because of irregular bus services.",
+    "answerable": true
+  },
+  {
+    "id": "Q31",
+    "category": "multilingual_hi",
+    "language": "hi",
+    "question": "स्कूल शिक्षा में व्यावसायिक और कौशल शिक्षा को मुख्यधारा में लाने के लिए क्या सुझाव दिए गए हैं?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [157, 212],
+    "expected_evidence": "Mainstream vocational education as an aspirational and integrated pathway in schooling in line with NEP 2020.",
+    "answerable": true
+  },
+  {
+    "id": "Q32",
+    "category": "multilingual_ta",
+    "language": "ta",
+    "question": "கிராமப்புற பேருந்து சேவை குறைப்பால் மாணவர்கள் பள்ளிக்கு தாமதமாக வருவது குறித்து என்ன கூறப்பட்டுள்ளது?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [4, 5],
+    "expected_evidence": "Parents from multiple villages reported that students frequently arrive late to school because of irregular bus services.",
+    "answerable": true
+  },
+  {
+    "id": "Q33",
+    "category": "multilingual_te",
+    "language": "te",
+    "question": "గ్రామీణ బస్సు సేవలు సక్రమంగా లేకపోవడం వల్ల విద్యార్థులు పాఠశాలకు ఆలస్యంగా రావడం గురించి నివేదిక ఏమి చెబుతుంది?",
+    "expected_documents": ["PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"],
+    "expected_pages": [4, 5],
+    "expected_evidence": "Parents from multiple villages reported that students frequently arrive late to school because of irregular bus services.",
+    "answerable": true
+  },
+  {
+    "id": "Q34",
+    "category": "code_mixed",
+    "language": "hi",
+    "question": "NITI Aayog report mein Mission Teachers 2030 aur teacher vacancy tracking ke baare mein kya recommendations hain?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [176, 186],
+    "expected_evidence": "Mission Teachers 2030 to eliminate subject-wise shortages (p.186) and digital HRMIS for real-time vacancy tracking (p.176).",
+    "answerable": true
+  },
+  {
+    "id": "Q35",
+    "category": "code_mixed",
+    "language": "ta",
+    "question": "UDISE+ dashboard மற்றும் middle stage mathematics proficiency SC ST OBC students data enna solludhu?",
+    "expected_documents": ["School-Education-System-in-India.pdf"],
+    "expected_pages": [36, 142, 166],
+    "expected_evidence": "33% of SC, 33% of ST and 39% OBC demonstrated proficiency vs 48% General (p.142); UDISE+ dashboards (p.36, 166).",
+    "answerable": true
+  }
+]

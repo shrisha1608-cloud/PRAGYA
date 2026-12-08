@@ -256,7 +256,7 @@ def test_full_rag_workflow_and_upstream_error_handling(api_client, monkeypatch):
         headers=admin_headers,
         json={"claim": "The district recorded 50% school attendance in 2019."},
     ).json()
-    assert vc_bad["status"] == "UNSUPPORTED"
+    assert vc_bad["status"] == "CONTRADICTED"
 
     # Upstream LLM failure returns 502 without leaking internals
     def failing_llm(*_a, **_k):

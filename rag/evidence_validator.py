@@ -672,7 +672,7 @@ def validate_evidence(
         if num_check["contradicted"]:
             contradictions.append("numerical_mismatch")
             return {
-                "status": "UNSUPPORTED",
+                "status": "CONTRADICTED",
                 "strength": "NONE",
                 "overlap": round(coverage, 4),
                 "similarity": round(similarity, 4),
@@ -689,7 +689,7 @@ def validate_evidence(
     if not polarity["consistent"]:
         contradictions.append(polarity["type"] or "polarity_mismatch")
         return {
-            "status": "UNSUPPORTED",
+            "status": "CONTRADICTED",
             "strength": "NONE",
             "overlap": round(coverage, 4),
             "similarity": round(similarity, 4),
@@ -704,7 +704,7 @@ def validate_evidence(
     if not relation["consistent"]:
         contradictions.append("reversed_relation")
         return {
-            "status": "UNSUPPORTED",
+            "status": "CONTRADICTED",
             "strength": "NONE",
             "overlap": round(coverage, 4),
             "similarity": round(similarity, 4),
@@ -884,7 +884,7 @@ def validate_claim(
             f"while another contradicts it ({contradicted[0]['validation']['reason']})."
         )
     elif contradicted:
-        final_status = "UNSUPPORTED"
+        final_status = "CONTRADICTED"
         final_strength = "NONE"
         reason = contradicted[0]["validation"]["reason"]
     elif partial:
