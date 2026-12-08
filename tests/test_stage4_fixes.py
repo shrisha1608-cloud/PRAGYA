@@ -59,6 +59,71 @@ def test_4d_render_yaml_and_dockerfile_hardening():
 
     docker_txt = Path("Dockerfile").read_text(encoding="utf-8")
     assert "USER pragya" in docker_txt
+    assert "HEALTHCHECK" in docker_txt
+    assert "/health" in docker_txt
+
+
+def test_4e_production_cors_rejects_localhost(monkeypatch):
+    import pytest
+    from backend import config as cfg_mod
+
+    monkeypatch.setattr(cfg_mod, "ENVIRONMENT", "production")
+    monkeypatch.setattr(cfg_mod, "CORS_ORIGINS", ["http://localhost:5173"])
+    with pytest.raises(RuntimeError, match="localhost"):
+        cfg_mod.validate_startup_config()
+
+    monkeypatch.setattr(cfg_mod, "CORS_ORIGINS", ["http://127.0.0.1:5173"])
+    with pytest.raises(RuntimeError, match="127.0.0.1|localhost"):
+        cfg_mod.validate_startup_config()
+
+
+def test_4e_revoked_tokens_persist_across_restart(tmp_path: Path, monkeypatch):
+    import time
+
+    revoked_file = tmp_path / "revoked_tokens.json"
+    monkeypatch.setattr(auth_mod, "REVOKED_TOKENS_FILE", revoked_file)
+    with auth_mod._REVOKED_LOCK:
+        auth_mod._REVOKED_TOKENS.clear()
+        auth_mod._REVOKED_LOADED = False
+
+    future_exp = int(time.time()) + 3600
+    auth_mod.revoke_token("jti-persist-test", future_exp)
+    assert revoked_file.exists()
+    assert auth_mod.is_token_revoked("jti-persist-test") is True
+
+    # Simulate process restart by clearing in-memory cache
+    with auth_mod._REVOKED_LOCK:
+        auth_mod._REVOKED_TOKENS.clear()
+        auth_mod._REVOKED_LOADED = False
+
+    assert auth_mod.is_token_revoked("jti-persist-test") is True
+
+
+def test_4e_pdf_upload_rejects_encrypted_and_over_1000_pages():
+    import pymupdf
+    import pytest
+    from backend.upload_store import validate_pdf_bytes
+
+    # 1. Encrypted PDF rejected
+    doc = pymupdf.open()
+    doc.new_page()
+    enc_bytes = doc.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256,
+        user_pw="secret",
+        owner_pw="owner",
+    )
+    doc.close()
+    with pytest.raises(ValueError, match="encrypted|password"):
+        validate_pdf_bytes(enc_bytes)
+
+    # 2. >1000 pages rejected
+    big = pymupdf.open()
+    for _ in range(1001):
+        big.new_page()
+    big_bytes = big.tobytes()
+    big.close()
+    with pytest.raises(ValueError, match="1000"):
+        validate_pdf_bytes(big_bytes)
 
 
 def test_4e_production_registration_and_bootstrap_admin_only(tmp_path: Path, monkeypatch):

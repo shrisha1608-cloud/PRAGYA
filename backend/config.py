@@ -92,6 +92,7 @@ ENABLE_LLM_ENTAILMENT = _get_bool("PRAGYA_ENABLE_LLM_ENTAILMENT", False)
 ALLOW_REINDEX = _get_bool("PRAGYA_ALLOW_REINDEX", False)
 MAX_UPLOAD_SIZE_MB = _get_int("PRAGYA_MAX_UPLOAD_SIZE_MB", 25, minimum=1)
 MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024
+MAX_UPLOAD_PAGES = _get_int("PRAGYA_MAX_UPLOAD_PAGES", 1000, minimum=1)
 MAX_CONCURRENT_UPLOADS = _get_int("PRAGYA_MAX_CONCURRENT_UPLOADS", 2, minimum=1)
 
 # API security & networking
@@ -117,6 +118,7 @@ if not JWT_SECRET:
 
 JWT_TTL_SECONDS = _get_int("PRAGYA_JWT_TTL_SECONDS", 3600 * 8, minimum=60)
 AUTH_USERS_FILE = Path(os.getenv("PRAGYA_AUTH_USERS_FILE", str(STATE_DIR / "users.json")))
+REVOKED_TOKENS_FILE = Path(os.getenv("PRAGYA_REVOKED_TOKENS_FILE", str(STATE_DIR / "revoked_tokens.json")))
 
 
 def configure_logging() -> logging.Logger:
@@ -135,11 +137,20 @@ def configure_logging() -> logging.Logger:
 
 def validate_startup_config() -> list[str]:
     """Validate startup configuration and return any non-fatal warnings."""
+    from urllib.parse import urlparse
+
     warnings: list[str] = []
     if not os.getenv("PRAGYA_JWT_SECRET"):
         warnings.append(
             "PRAGYA_JWT_SECRET is not set; using an ephemeral per-process secret (sessions will reset on restart)."
         )
-    if ENVIRONMENT == "production" and "*" in CORS_ORIGINS:
-        raise RuntimeError("Wildcard CORS origin '*' is not permitted in production.")
+    if ENVIRONMENT == "production":
+        if "*" in CORS_ORIGINS:
+            raise RuntimeError("Wildcard CORS origin '*' is not permitted in production.")
+        for origin in CORS_ORIGINS:
+            host = (urlparse(origin).hostname or "").lower()
+            if host in {"localhost", "127.0.0.1", "0.0.0.0", "::1"} or "localhost" in origin.lower():
+                raise RuntimeError(
+                    f"Localhost CORS origin {origin!r} is not permitted when PRAGYA_ENV=production."
+                )
     return warnings
