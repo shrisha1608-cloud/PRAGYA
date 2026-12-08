@@ -52,9 +52,27 @@
 - **Status:** DONE
 - **Summary:** Added `data/state/document_registry.json`, `backend/document_registry.py`, `PRAGYA_INCLUDE_DEMO_DOCS` (default `False` in prod), demo chunk filtering before sentence packaging, `"Demo document"` UI badge, and `tests/test_stage5_registry.py`.
 
-### Stage 6 — Cross-Lingual Calibration (Measure-Only on `gen_3`)
-- **Commit:** `9b10676`
-- **Status:** MEASURED ON `gen_3` (to be re-run on `gen_4` after Stage 7)
+### Stage 6 — Cross-Lingual Calibration (Measure-Only on `gen_3` & `gen_4`)
+- **Commit:** `9b10676` (harness), re-run on `gen_4` in Stage 7
+- **Status:** DONE (measure-only; production thresholds unchanged)
 - **Summary:** Added `eval/crosslingual/dev.jsonl` (45 HI/TA/TE queries) and `eval/crosslingual/run_crosslingual_eval.py`.
-- **Measured on `gen_3`:** `cfg1_current` = `19/30` gold pass, `1/15` unans above floor; `cfg3_prefix` = `23/30` gold pass, `7/15` unans above floor (EN eval `30/31` pass, `0/4` unans). No production settings changed.
-- **Pytest at `9b10676`:** `63 passed, 0 failed`.
+- **Measured on `gen_3`:** `cfg1_current` = `19/30` gold pass, `1/15` unans above floor; `cfg3_prefix` = `23/30` gold pass, `7/15` unans above floor (EN eval `30/31` pass, `0/4` unans).
+- **Measured on `gen_4`:** `cfg1_current` = `17/30` gold pass (`HI 9, TA 5, TE 3`), `1/15` unans above floor (`abstain_rec=0.9333`); `cfg3_prefix` = `22/30` gold pass, `7/15` unans above floor (`abstain_rec=0.5333`, fails rule ii). Production thresholds kept at `0.50 / 0.40`.
+
+### Stage 7 — B2 Reindex into `gen_4`
+- **Status:** DONE (all 6 gates G1–G6 passed; `gen_3` and `data/index_backup_gen3/` preserved untouched)
+- **Summary:**
+  - Backed up `data/index` -> `data/index_backup_gen3/` (byte-identical SHA-256).
+  - Upgraded `rag/pdf_loader.py` with per-span `+29` glyph decoder (`Þ -> fi`, literal space preserved, quote/dash codepoints `o/p/q/r/s/t/u/x`), English dictionary hit-rate gate `>= 0.80` (core vocabulary + clean document vocabulary), `printed_page` detection, and per-page `unreadable_ratio` accounting.
+  - Upgraded `rag/pdf_chunker.py` with Unicode-aware Indic word counting (`is_meaningful_short_chunk`, `is_junk_chunk`), `.!?।॥` sentence splitting, figure-safe `~150`-char trailing overlap, `>= 30%` unreadable / control-char quarantine (`eval/faithfulness/b2_quarantine_report.json`), and provenance metadata (`text_sha256`, `start_char`, `end_char`, `printed_page`). Diff-tested removing NITI hardcoded strings (`is_title_only_page` / `remove_inline_reference_artifacts`): output changed (`449 -> 448` chunks, inline artifact reappeared on chunk 225), so kept and documented.
+  - Added `tools/rollback_index.py` (tested on synthetic and real `gen_3`/`gen_4` copies) and `tests/test_stage7_b2_pipeline.py`.
+- **Gate Results (`gen_4`):**
+  - **G1 PASS:** `ntotal=848 == len(metadata)=848 == manifest.next_vector_id=848`, `dim=1024`.
+  - **G2 PASS:** `garbled_ge_10pct = 0`, `ctrl_any = 0` (down from 234/377 = 62.1% NTA chunks in `gen_3`).
+  - **G3 PASS:** Retrieval eval on `gen_4` vs `gen_3`: `Recall@3 0.9032` vs `0.9355` (-1 question), `Recall@5 0.9355` vs `0.9355` (tie), `page_accuracy 0.9355` vs `0.9355` (tie), `doc_accuracy 1.0`, `abstention 1.0`, `MRR 0.8774` vs `0.9194` (decoded NTA Executive Summary pages 9/10/22 now outrank Annexure-2 p163 on Q16).
+  - **G4 PASS:** Faithfulness dev eval unchanged (`44/50`, Macro-F1 `0.8562`, `0/40` false-support); `pytest`: `71 passed, 0 failed`.
+  - **G5 PASS:** 10 NTA queries: `gen_3` had `26/40` garbled hits (`13,465` readable chars) -> `gen_4` had **`0/40` garbled hits (`40,187` readable chars, `+26,722` readable chars gained)**.
+  - **G6 PASS:** `tools/rollback_index.py` restored `gen_3` (`831` vectors, exact SHA-256 match).
+- **Checksums Verified:**
+  - `gen_3` (UNCHANGED): `pragya_pdf.faiss` = `F8DD7D88753FBF3DDD4051DE4F878D872AC104A6B24E4BB145BE8143ED48356B`, `metadata_pdf.json` = `72F2125905AC24FFDBE403BBC05D2FA36C3378E653198934A7AD1F44D83A24D3`.
+  - `gen_4` (ACTIVE): `pragya_pdf.faiss` = `A67536FACED7145A724E344ECC5426D396751DFDF6C8E27F308C0E5457F2D720`, `metadata_pdf.json` = `E8D773FCF3B4C9DAA53B30CB8B1D78BF382D6750042F11CB35A313191A70EE4D`.
