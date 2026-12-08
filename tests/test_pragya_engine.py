@@ -87,7 +87,7 @@ def test_analyze_abstains_when_no_relevant_evidence(monkeypatch):
     result = engine.analyze("What is the weather on Mars?")
     assert result["abstained"] is True
     assert result["retrieval_status"] == "NO_RELEVANT_EVIDENCE"
-    assert result["overall_status"] == "UNSUPPORTED"
+    assert result["overall_status"] == "NO_RELEVANT_EVIDENCE"
     assert result["confidence"] == "LOW"
     assert called["llm"] is False
 

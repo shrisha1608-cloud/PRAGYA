@@ -263,10 +263,15 @@ export default function AskPragya() {
                           </div>
                         </div>
                         {showTranslated && (
-                          <details style={{ marginTop: 6, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                            <summary style={{ cursor: 'pointer' }}>Verified original</summary>
-                            <p style={{ margin: '4px 0 0' }}>{c.claim}</p>
-                          </details>
+                          <div style={{ marginTop: 6, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                            <div style={{ fontStyle: 'italic', marginBottom: 4 }}>
+                              Machine translation of the verified English claim
+                            </div>
+                            <details>
+                              <summary style={{ cursor: 'pointer' }}>Verified original</summary>
+                              <p style={{ margin: '4px 0 0' }}>{c.claim}</p>
+                            </details>
+                          </div>
                         )}
                         <div style={{ marginTop: 6, fontSize: '0.78rem', color: 'var(--text-muted)' }}>
                           {c.source} · Page {c.page ?? '—'} · {c.sid}

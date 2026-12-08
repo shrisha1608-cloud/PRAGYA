@@ -585,14 +585,14 @@ def admin_reindex(_admin: dict = Depends(require_admin)):
 # ============================================================
 
 @app.post("/ask")
-def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
+def ask_pragya(request: AskRequest, user: dict = Depends(get_current_user)):
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Question cannot be empty.")
 
     started = time.perf_counter()
     try:
-        result = analyze(question, language=request.language)
+        result = analyze(question, language=request.language, user_id=user.get("email"))
     except UpstreamLLMError as error:
         logger.warning("Upstream LLM error on /ask: %s", error)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_public_error(error)) from error
@@ -631,11 +631,11 @@ def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
 @app.post("/translate-claims")
 def translate_claims_endpoint(
     payload: TranslateClaimsRequest,
-    _user: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_user),
 ):
-    """Pass 2 (3E): Translate server-cached verified claims by answer_id."""
+    """Pass 2 (3E): Translate server-cached verified claims by answer_id (owner-bound)."""
     try:
-        translated = translate_verified_claims(payload.answer_id, payload.lang)
+        translated = translate_verified_claims(payload.answer_id, payload.lang, user_id=user.get("email"))
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     return {"success": True, **translated}

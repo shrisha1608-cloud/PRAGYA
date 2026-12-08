@@ -91,7 +91,15 @@ def record_ask_outcome(result: Dict, latency_ms: float) -> None:
     with _LOCK:
         m = _load_runtime()
         m["retrieval"]["total_queries"] += 1
-        if result.get("abstained"):
+        overall = str(result.get("overall_status", "")).upper()
+        if overall == "GENERATION_UNAVAILABLE":
+            m["retrieval"]["failures"] += 1
+        elif result.get("abstained") or overall in {
+            "NO_RELEVANT_EVIDENCE",
+            "NO_INDEX",
+            "NO_DOCUMENTS",
+            "ABSTAINED_NO_VERIFIED_CLAIMS",
+        }:
             m["retrieval"]["abstentions"] += 1
         else:
             m["retrieval"]["successful_retrievals"] += 1

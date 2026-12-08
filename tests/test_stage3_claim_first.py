@@ -205,3 +205,80 @@ def test_translate_claims_endpoint_auth_and_404(tmp_path, monkeypatch):
     headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
     # Unknown answer_id -> 404
     assert client.post("/translate-claims", headers=headers, json={"answer_id": "nonexistent123", "lang": "hi"}).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Stage 3.1 Tests (3.1c-3.1f)
+# ---------------------------------------------------------------------------
+
+def test_31c_translate_claims_cross_user_returns_404(tmp_path, monkeypatch):
+    engine.clear_answer_cache()
+    monkeypatch.setattr(auth_mod, "AUTH_USERS_FILE", tmp_path / "users.json")
+    monkeypatch.setattr(engine, "search_with_diagnostics", lambda *_a, **_k: _mock_diag_two_sentences())
+    monkeypatch.setattr(engine, "generate_response", lambda *_a, **_k: json.dumps({
+        "claims": [{"sid": "c10.s0", "claim": "The district recorded 94% school attendance during 2019."}]
+    }))
+
+    client = TestClient(main_mod.app)
+    r1 = client.post("/auth/register", json={"email": "alice@example.com", "password": "Password!123", "name": "Alice"})
+    r2 = client.post("/auth/register", json={"email": "bob@example.com", "password": "Password!123", "name": "Bob"})
+    h_alice = {"Authorization": f"Bearer {r1.json()['access_token']}"}
+    h_bob = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+
+    ask = client.post("/ask", headers=h_alice, json={"question": "What was attendance?"})
+    assert ask.status_code == 200
+    aid = ask.json()["answer_id"]
+    assert aid and len(aid) >= 24
+
+    # Bob cannot translate Alice's answer_id -> 404
+    bob_tr = client.post("/translate-claims", headers=h_bob, json={"answer_id": aid, "lang": "hi"})
+    assert bob_tr.status_code == 404
+
+    # Alice can translate her own answer_id -> 200
+    monkeypatch.setattr(engine, "generate_response", lambda *_a, **_k: json.dumps({
+        "translations": ["2019 के दौरान जिले में 94% स्कूल उपस्थिति दर्ज की गई।"]
+    }))
+    alice_tr = client.post("/translate-claims", headers=h_alice, json={"answer_id": aid, "lang": "hi"})
+    assert alice_tr.status_code == 200
+    assert alice_tr.json()["translation_status"] == "ok"
+
+
+def test_31d_translation_guard_negation_and_quantifier_checks():
+    en_pos = "Some rural bus routes experienced service reductions in 2019."
+    # Valid Hindi translation (preserves 2019, positive polarity, partial quantifier 'कुछ')
+    ok_hi = "2019 में कुछ ग्रामीण बस मार्गों में सेवा में कमी आई।"
+    assert engine._verify_translation_integrity(en_pos, ok_hi)[0] is True
+
+    # Negation flipped in Hindi ('नहीं') -> rejected
+    neg_hi = "2019 में कुछ ग्रामीण बस मार्गों में सेवा में कमी नहीं आई।"
+    assert engine._verify_translation_integrity(en_pos, neg_hi) == (False, "negation_mismatch")
+
+    # Quantifier escalated in Hindi ('कुछ' -> 'सभी') -> rejected
+    esc_hi = "2019 में सभी ग्रामीण बस मार्गों में सेवा में कमी आई।"
+    assert engine._verify_translation_integrity(en_pos, esc_hi) == (False, "quantifier_mismatch")
+
+
+def test_31e_metrics_counts_generation_unavailable_as_failure_not_success_or_abstention(tmp_path, monkeypatch):
+    from backend import metrics_store
+
+    monkeypatch.setattr(metrics_store, "RUNTIME_METRICS_FILE", tmp_path / "rt.json")
+    metrics_store.record_ask_outcome({"abstained": True, "overall_status": "GENERATION_UNAVAILABLE"}, 120000.0)
+    metrics_store.record_ask_outcome({"abstained": True, "overall_status": "NO_RELEVANT_EVIDENCE"}, 50.0)
+    metrics_store.record_ask_outcome({"abstained": False, "overall_status": "SUPPORTED", "evidence": [{"sid": "c0.s0"}], "claims": []}, 400.0)
+
+    live = metrics_store.get_live_metrics()
+    assert live["retrieval"]["total_queries"] == 3
+    assert live["retrieval"]["failures"] == 1
+    assert live["retrieval"]["abstentions"] == 1
+    assert live["retrieval"]["successful_retrievals"] == 1
+
+
+def test_31f_no_relevant_evidence_returns_abstention_status_not_unsupported(monkeypatch):
+    monkeypatch.setattr(engine, "search_with_diagnostics", lambda *_a, **_k: {
+        "status": "NO_RELEVANT_EVIDENCE", "results": [], "filtered_out_count": 4,
+        "max_semantic_score": 0.20, "max_hybrid_score": 0.15,
+    })
+    res = engine.analyze("Quantum teleportation?")
+    assert res["abstained"] is True
+    assert res["overall_status"] == "NO_RELEVANT_EVIDENCE"
+    assert res["overall_status"] != "UNSUPPORTED"

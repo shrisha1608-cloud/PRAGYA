@@ -20,9 +20,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+import secrets
 import threading
 import time
-import uuid
 from collections import Counter, OrderedDict
 from typing import Dict, List, Optional, Tuple
 
@@ -35,8 +35,12 @@ from backend.config import (
 )
 from llm.qwen import UpstreamLLMError, generate_response
 from rag.evidence_validator import (
+    _PARTIAL_QUANTIFIERS,
+    _UNIVERSAL_QUANTIFIERS,
+    _count_negations_detailed,
     extract_numbers,
     normalize_text,
+    raw_tokens,
     validate_claim as validate_claim_against_evidence,
 )
 from rag.language_utils import detect_language, is_cross_document_query
@@ -81,12 +85,17 @@ def _prune_cache_locked(now: float) -> None:
         _ANSWER_CACHE.popitem(last=False)
 
 
-def _store_verified_answer(answer_id: str, displayed_claims: List[Dict]) -> None:
+def _store_verified_answer(
+    answer_id: str,
+    displayed_claims: List[Dict],
+    owner_id: Optional[str] = None,
+) -> None:
     now = time.monotonic()
     with _CACHE_LOCK:
         _prune_cache_locked(now)
         _ANSWER_CACHE[answer_id] = {
             "created_at": now,
+            "owner_id": owner_id,
             "displayed_claims": [
                 {
                     "sid": c["sid"],
@@ -294,7 +303,7 @@ def _abstention_response(
             "has_conflicts": False,
             "conflicting_claims": [],
         },
-        "overall_status": "UNSUPPORTED",
+        "overall_status": retrieval_status,
         "confidence": "LOW",
         "retrieved_sources": [],
         "text_quality": {"excluded_sentences": 0, "affected_sources_pages": []},
@@ -319,7 +328,7 @@ def _abstention_response(
 # PASS 1: CLAIM-FIRST ANALYSIS (3A-3D, 3F)
 # =============================================================
 
-def analyze(query: str, language: str = "en") -> Dict:
+def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) -> Dict:
     """Run claim-first, sentence-cited, latency-bounded analysis."""
     cleaned_query = (query or "").strip()
     if not cleaned_query:
@@ -639,8 +648,8 @@ def analyze(query: str, language: str = "en") -> Dict:
         overall_status = "PARTIALLY_SUPPORTED"
         confidence = "MEDIUM" if supported_count > 0 else "LOW"
 
-    answer_id = uuid.uuid4().hex
-    _store_verified_answer(answer_id, displayed_claims)
+    answer_id = secrets.token_urlsafe(24)
+    _store_verified_answer(answer_id, displayed_claims, owner_id=user_id)
 
     return {
         "answer_id": answer_id,
@@ -688,6 +697,9 @@ def _verify_translation_integrity(en_claim: str, translated: str) -> Tuple[bool,
     Verify translated claim preserves:
       1. Exact multiset of numbers (Indic digits normalized).
       2. Every Latin acronym of >= 2 uppercase letters in en_claim.
+      3. Negation parity (EN/HI/TA/TE negation sets & conservative TA/TE suffixes).
+      4. Quantifier scope (no universal-vs-partial flip across EN/HI/TA/TE sets).
+    Note: HI/TA/TE word lists are dictionary-based and not native-speaker verified.
     """
     if not translated or not translated.strip():
         return False, "empty_translation"
@@ -702,16 +714,40 @@ def _verify_translation_integrity(en_claim: str, translated: str) -> Tuple[bool,
     if missing_acronyms:
         return False, f"missing_acronyms:{','.join(sorted(missing_acronyms))}"
 
+    en_neg, en_unc = _count_negations_detailed(en_claim)
+    tr_neg, tr_unc = _count_negations_detailed(translated)
+    if (en_neg % 2) != (tr_neg % 2) or en_unc != tr_unc:
+        return False, "negation_mismatch"
+
+    en_toks = set(raw_tokens(en_claim))
+    tr_toks = set(raw_tokens(translated))
+    en_has_univ = bool(en_toks & _UNIVERSAL_QUANTIFIERS)
+    tr_has_univ = bool(tr_toks & _UNIVERSAL_QUANTIFIERS)
+    en_has_part = bool(en_toks & _PARTIAL_QUANTIFIERS)
+    tr_has_part = bool(tr_toks & _PARTIAL_QUANTIFIERS)
+    if (not en_has_univ and tr_has_univ) or (en_has_univ and not tr_has_univ and tr_has_part):
+        return False, "quantifier_mismatch"
+    if en_has_part and tr_has_univ and not en_has_univ:
+        return False, "quantifier_mismatch"
+
     return True, "ok"
 
 
-def translate_verified_claims(answer_id: str, lang: str) -> Dict:
+def translate_verified_claims(
+    answer_id: str,
+    lang: str,
+    *,
+    user_id: Optional[str] = None,
+) -> Dict:
     """
     Translate server-cached verified claims for answer_id into target lang.
-    Never translates caller-supplied text.
+    Never translates caller-supplied text. Enforces owner binding when owner_id is set.
     """
     entry = get_cached_answer(answer_id)
     if entry is None:
+        raise KeyError(f"Answer '{answer_id}' not found or expired.")
+    owner_id = entry.get("owner_id")
+    if owner_id is not None and owner_id != user_id:
         raise KeyError(f"Answer '{answer_id}' not found or expired.")
 
     target_code = (lang or "en").strip().lower()
