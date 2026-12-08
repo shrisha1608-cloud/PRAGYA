@@ -113,9 +113,39 @@ flowchart LR
 
 ---
 
-## 10. Screenshots & Demo Recording
+## 10. Application Screenshots
 
-- **UI Screenshots:** Capture guidelines and recommended 1440×900 views are documented in [screenshots/README.md](screenshots/README.md).
+*All screenshots below were captured from the live local development stack (`127.0.0.1`, active `gen_4` FAISS index, local Ollama `qwen3:4b` + `qwen3-embedding:0.6b`) using a fictional local test account (`Demo Analyst`). They illustrate local functionality, not a public cloud deployment.*
+
+### Landing & Workspace Overview
+
+![PRAGYA Public Landing Page](screenshots/01_home.png)
+*Public landing page (`/`) introducing PRAGYA's offline-first, server-verified citation workflow and multilingual document exploration.*
+
+![PRAGYA Workspace Dashboard](screenshots/06_dashboard.png)
+*Authenticated workspace dashboard (`/workspace`) showing live `READY` status for the active `gen_4` index (`848` vectors across `3` indexed documents and `342` indexed pages).*
+
+### Evidence-Grounded Q&A, Source Inspection & Claim Validation
+
+![Ask PRAGYA Verified Answer](screenshots/02_ask_pragya_verified.png)
+*Ask PRAGYA (`/workspace/ask`) answering an NTA submission-date query with server-side claim verification (`Supported: 1`, `Withheld: 1`, `Rejected citations: 0`), verbatim source quotation, and clickable source inspection.*
+
+![Source Page Inspector Modal](screenshots/03_source_inspector.png)
+*Source Page Inspector modal opened from a verified citation (`077194aa2083f03594da53e3723382ad.pdf`, Page 1, `Chunk #0`), displaying the decoded front-matter passage recovered by the Stage 7 `+29` font-shift decoder.*
+
+![Claim Validation Verdict](screenshots/04_claim_validation.png)
+*Standalone Claim Validation (`/workspace/claims`) verifying a factual statement as `Supported` (`Evidence Strength: MEDIUM`) alongside ranked supporting passages from the active corpus.*
+
+### Document Corpus & Telemetry
+
+![Evidence Library](screenshots/05_evidence_library.png)
+*Evidence Library (`/workspace/evidence`) listing the 3 indexed documents (`375`, `5`, and `468` chunks = `848` total), including the explicitly labelled synthetic demo brief (`PRAGYA Rural Education & Transport Policy Brief (Demo)`).*
+
+![Insights Dashboard](screenshots/07_insights.png)
+*Insights dashboard (`/workspace/insights`) strictly separating Live Operational Telemetry from the Offline Retrieval Evaluation Benchmark. **Provenance note:** the offline benchmark panel reads the unmodified `data/state/eval_report.json` from `gen_3` (Recall@1 `90.3%`, Recall@3/5 `93.5%`, MRR `0.9194`), while the active application index serving live queries is `gen_4` (`848` vectors; see Section 14 for `gen_4` evaluation metrics).*
+
+### Demo Recording & Capture Guide
+- **Capture Guidelines:** See [screenshots/README.md](screenshots/README.md).
 - **Pre-Verified Demo Snapshots:** To record up to 10 owner-supplied questions through the live verification pipeline into an offline JSON artifact labeled `"Pre-verified example"`:
   ```bash
   python tools/record_demo_answers.py --questions-file <your_questions.json> --output data/state/demo_answers.json
