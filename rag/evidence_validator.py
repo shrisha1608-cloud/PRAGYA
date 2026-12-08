@@ -286,6 +286,49 @@ def evidence_keywords(evidence: str) -> Set[str]:
 
 _YEAR_RANGE_RE = re.compile(r"\b((?:19|20)\d{2})\s*[-–]\s*(\d{2,4})\b")
 
+# Conservative spelled-out English number words (2.6e, English only)
+_EN_UNITS_WORDS: Dict[str, int] = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+}
+_EN_TENS_WORDS: Dict[str, int] = {
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}
+_EN_SCALE_WORDS: Dict[str, int] = {"hundred": 100, "thousand": 1000}
+_EN_NUM_WORD_SET = set(_EN_UNITS_WORDS) | set(_EN_TENS_WORDS) | set(_EN_SCALE_WORDS)
+
+_SPELLED_NUM_RE = re.compile(
+    r"\b("
+    r"(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[-\s]+(?:one|two|three|four|five|six|seven|eight|nine))"
+    r"|(?:(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:\s+(?:hundred|thousand))?)"
+    r")\b(?:\s*(%|percent|per\s*cent|crore|lakh|million|billion|km|kilometers|kilometres|years?|months?|days?|hours?|rs\.?|inr|₹))?",
+    re.IGNORECASE,
+)
+
+
+def _parse_spelled_en_number(phrase: str) -> Optional[float]:
+    parts = [p for p in re.split(r"[-\s]+", phrase.strip().lower()) if p]
+    if not parts:
+        return None
+    total = 0
+    current = 0
+    for p in parts:
+        if p in _EN_UNITS_WORDS:
+            current += _EN_UNITS_WORDS[p]
+        elif p in _EN_TENS_WORDS:
+            current += _EN_TENS_WORDS[p]
+        elif p == "hundred":
+            current = (current or 1) * 100
+        elif p == "thousand":
+            total += (current or 1) * 1000
+            current = 0
+        else:
+            return None
+    return float(total + current)
+
 _NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(%|percent|per\s*cent|crore|lakh|million|billion|km|kilometers|kilometres|years?|months?|days?|hours?|rs\.?|inr|₹)?",
     re.IGNORECASE,
@@ -331,6 +374,27 @@ def extract_numbers(text: str) -> List[Tuple[float, str]]:
             numbers.append((float(raw_num), unit))
         except ValueError:
             continue
+
+    # 2.6e: Conservative spelled-out English number words (zero..twenty, tens, hundred, thousand)
+    for match in _SPELLED_NUM_RE.finditer(masked):
+        phrase = match.group(1)
+        # Avoid pronoun uses like "one of", "one another", "every one"
+        if phrase.strip().lower() == "one":
+            after = masked[match.end(1) : match.end(1) + 12].lower()
+            if re.match(r"^\s+(?:of|another|or|who|that)\b", after):
+                continue
+        val = _parse_spelled_en_number(phrase)
+        if val is None:
+            continue
+        unit = (match.group(2) or "").strip().lower()
+        if unit in {"percent", "per cent"}:
+            unit = "%"
+        elif unit in {"kilometers", "kilometres"}:
+            unit = "km"
+        elif unit in {"rs", "rs.", "₹"}:
+            unit = "inr"
+        numbers.append((val, unit))
+
     return numbers
 
 

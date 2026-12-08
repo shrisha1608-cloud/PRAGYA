@@ -230,3 +230,17 @@ def test_2f_llm_entailment_parses_think_and_fences(monkeypatch):
     )
     monkeypatch.setattr("llm.qwen.generate_response", lambda *_a, **_k: bad)
     assert ev_mod._llm_entailment_check("Public clinics operate overnight.", "Several public clinics operate overnight.") is None
+
+
+def test_26e_spelled_out_english_numbers():
+    ev = "Each regional depot is supervised by three transport inspectors."
+    claim_match_word = "Each regional depot is supervised by three transport inspectors."
+    claim_match_digit = "Each regional depot is supervised by 3 transport inspectors."
+    claim_conflict = "Each regional depot is supervised by seven transport inspectors."
+    claim_compound = "Each regional depot is supervised by twenty-four transport inspectors."
+    ev_compound = "Each regional depot is supervised by 24 transport inspectors."
+
+    assert validate_evidence(claim_match_word, ev)["status"] == "SUPPORTED"
+    assert validate_evidence(claim_match_digit, ev)["status"] == "SUPPORTED"
+    assert validate_evidence(claim_conflict, ev)["status"] == "CONTRADICTED"
+    assert validate_evidence(claim_compound, ev_compound)["status"] == "SUPPORTED"
