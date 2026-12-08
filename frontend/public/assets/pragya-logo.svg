@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="PRAGYA">
+  <!-- outer lotus petals -->
+  <path d="M60 104 C32 96 14 76 12 52 c16-2 30 6 38 20 6 10 9 21 10 32z" fill="#E8821E"/>
+  <path d="M60 104 C88 96 106 76 108 52 c-16-2-30 6-38 20-6 10-9 21-10 32z" fill="#1F7A54"/>
+  <!-- inner lotus petals -->
+  <path d="M60 100 C40 88 30 68 33 44 c14 6 24 20 26 34 1.6 8 1.4 15 1 22z" fill="#E8821E"/>
+  <path d="M60 100 C80 88 90 68 87 44 c-14 6-24 20-26 34-1.6 8-1.4 15-1 22z" fill="#1F7A54"/>
+  <!-- navy cradle -->
+  <path d="M60 102 C42 90 33 70 35 46 c12 4 20 14 25 26 5-12 13-22 25-26 2 24-7 44-25 56z" fill="#12355B"/>
+  <!-- people / growth figure -->
+  <path d="M46 34 c-4-8-2-16 5-20 3 7 3 14-5 20z" fill="#1F7A54"/>
+  <path d="M74 34 c4-8 2-16-5-20-3 7-3 14 5 20z" fill="#1F7A54"/>
+  <path d="M38 40 c-8-4-12-11-10-19 7 3 12 9 10 19z" fill="#E8821E"/>
+  <path d="M82 40 c8-4 12-11 10-19-7 3-12 9-10 19z" fill="#E8821E"/>
+  <circle cx="60" cy="19" r="7" fill="#E8821E"/>
+  <path d="M60 28 c6 0 10 5 10 11 h-20 c0-6 4-11 10-11z" fill="#E8821E"/>
+  <!-- open book -->
+  <path d="M59 50 c-5-4-12-6-19-6 v30 c7 0 14 2 19 6z" fill="#fff" stroke="#12355B" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M61 50 c5-4 12-6 19-6 v30 c-7 0-14 2-19 6z" fill="#fff" stroke="#12355B" stroke-width="2.4" stroke-linejoin="round"/>
+  <g stroke="#12355B" stroke-width="1.6" stroke-linecap="round" opacity=".75">
+    <path d="M46 52h8M46 58h8M46 64h8M66 52h8M66 58h8M66 64h8"/>
+  </g>
+</svg>

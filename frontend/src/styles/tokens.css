@@ -1,0 +1,60 @@
+:root {
+  /* PRAGYA Institutional Colour System */
+  --navy-primary: #17365D;
+  --navy-deep: #102A43;
+  --navy-hover: #1E4474;
+  --warm-white: #FAFAF7;
+  --pure-white: #FFFFFF;
+  --sandstone: #E8DFD0;
+  --sandstone-soft: #F4EFE6;
+  --saffron: #D89B35;
+  --saffron-soft: #FBF4E6;
+  --forest-green: #356B50;
+  --forest-soft: #EAF3EE;
+  --ashoka-blue: #426B8A;
+  --ashoka-soft: #EBF1F6;
+
+  --text-body: #283747;
+  --text-strong: #102A43;
+  --text-muted: #687787;
+  --border-color: #DCE2E7;
+  --border-subtle: #EAECEF;
+
+  /* Semantic Status */
+  --status-success-bg: #E8F4ED;
+  --status-success-text: #22543D;
+  --status-success-border: #B7DEC8;
+
+  --status-warning-bg: #FDF5E6;
+  --status-warning-text: #8A5A10;
+  --status-warning-border: #F0D49E;
+
+  --status-danger-bg: #FCECEC;
+  --status-danger-text: #8E2525;
+  --status-danger-border: #F2BDBD;
+
+  --status-neutral-bg: #EFF3F7;
+  --status-neutral-text: #364B60;
+  --status-neutral-border: #D5DEE6;
+
+  /* Typography */
+  --font-serif: 'Merriweather', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu', Georgia, serif;
+  --font-sans: 'Inter', 'Noto Sans Devanagari', 'Noto Sans Tamil', 'Noto Sans Telugu',
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Radii & Shadows */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 9999px;
+
+  --shadow-xs: 0 1px 2px rgba(16, 42, 67, 0.05);
+  --shadow-sm: 0 2px 8px rgba(16, 42, 67, 0.06);
+  --shadow-md: 0 8px 24px rgba(16, 42, 67, 0.09);
+
+  /* Layout */
+  --sidebar-width: 222px;
+  --sidebar-collapsed-width: 68px;
+  --topbar-height: 60px;
+  --container-max: 1260px;
+}
