@@ -102,3 +102,14 @@
   - Updated `frontend/vite.config.js` to abort production builds if `VITE_API_BASE_URL` is missing or points to `localhost`/`127.0.0.1`, and `frontend/src/services/api.js` timeouts (`135s` ask, `70s` translate) > backend timeouts (`120s`, `60s`) with neutral error wording.
   - Added `tools/check_embedding_compat.py` (live 50-chunk check on `gen_4`: `min_cosine = 1.0`, `mean_cosine = 1.0`, `dim = 1024`, `passed = true`), `docs/DEPLOY.md`, and `tests/test_stage9_deploy_prep.py`.
 - **Verification:** `pytest`: `80 passed, 0 failed`; frontend build aborts cleanly when `VITE_API_BASE_URL` is unset and succeeds (`635ms`) with an HTTPS origin.
+
+### Stage 10 — Final QA & Documentation (on branch `deploy-prep`)
+- **Status:** DONE (STOPPED before merging to `main`)
+- **Summary:**
+  - Added read-only `eval/run_heldout.py` for repository-owner blind held-out evaluation (never accessed or created anything under `eval/heldout/`).
+  - Updated `README.md` with accurate `gen_4` architecture, `"Verified vs Not Verified"` table with measured command outputs clearly labeled `dev` / `in-sample` / `local CPU`, and owner instructions for `python eval/run_heldout.py`.
+- **Final QA Verification:**
+  - `python -m pytest -p no:cacheprovider -q`: **`80 passed, 0 failed` (`4.60s`)**
+  - `python eval/faithfulness/run_faithfulness_eval.py`: **`44/50` (`0.88`), Macro-F1 `0.8562`, `0/40` false-support**
+  - `cd frontend; $env:VITE_API_BASE_URL='https://api.pragya.example.gov.in'; npm run build`: **Succeeded (`510ms`)**
+  - `gen_3` SHA-256 verified 100% UNCHANGED (`F8DD7D88...48356B` / `72F21259...3A24D3`); `gen_4` active (`A67536FA...2D720` / `E8D773FC...0EE4D`).

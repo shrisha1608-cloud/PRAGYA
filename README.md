@@ -1,212 +1,77 @@
-# PRAGYA — Intelligent Access to Public Knowledge (V3)
+# PRAGYA — Evidence-Grounded Indian Public Policy Intelligence Platform
 
-**PRAGYA** is an offline-first, evidence-grounded Retrieval-Augmented Generation (RAG) platform for exploring, understanding, and verifying information from Indian government reports, committee recommendations, and public policy documents.
-
----
-
-## 1. Project Overview
-
-PRAGYA combines local vector retrieval (`FAISS` + `qwen3-embedding:0.6b`), local LLM synthesis (`Ollama` + `qwen3:4b`), server-side citation and claim verification, multilingual support (English, Hindi, Tamil, Telugu, and code-mixed queries), and an Indian institutional web interface built with React and Vite.
-
-Every answer returned by PRAGYA is grounded strictly in indexed source passages, checked server-side against retrieved chunks, and linked directly to inspectable source document pages.
+**PRAGYA** is an offline-first, evidence-grounded Retrieval-Augmented Generation (RAG) platform for querying and verifying Indian government reports, committee recommendations, and public policy documents.
 
 ---
 
-## 2. Problem Statement
+## 1. Architecture Overview
 
-Public policy reports and government committee documents are frequently hundreds of pages long, dense with tables and cross-references, and published primarily in English. General-purpose LLMs often hallucinate statistics, misattribute page numbers, or fabricate quotations when queried about policy details.
+- **Frontend (`frontend/`):** React + Vite institutional web interface (`EN / HI / TA / TE`), clickable Source Page Inspector Modal (`GET /documents/{source}/page/{page}`), phased request progress indicators, explicit `"Machine translation of the verified English claim"` banners, and `"Demo document"` / `"Cached"` badges.
+- **Backend (`backend/main.py`):** FastAPI service with `scrypt` password hashing, HS256 JWT `HttpOnly; SameSite=Lax` cookies, persisted token revocation (`revoked_tokens.json`), proxy-aware rate limiting (`PRAGYA_TRUSTED_PROXY_HOPS`), hardened PDF uploads (size, magic header, encryption rejection, `<=1000` page cap), and `PRAGYA_DATA_DIR` + SHA-256 first-boot seed support (`backend/seed_bootstrap.py`).
+- **Retrieval & Indexing (`rag/`):**
+  - `rag/pdf_loader.py`: Per-span `+29` shifted-font decoder (for affected CID/ArialNova PDFs such as the NTA Committee Report) gated by an English dictionary hit-rate `>= 0.80`, printed-page detection, and per-page unreadable-ratio accounting.
+  - `rag/pdf_chunker.py`: Paragraph-aware chunker with Unicode-aware Indic word counting, `.!?।॥` sentence splitting, figure-safe `~150`-char overlap, control-char / `>=30%` unreadable quarantine, and provenance metadata (`text_sha256`, `start_char`, `end_char`, `printed_page`).
+  - `rag/pdf_vector_store.py`: Atomic generation-based FAISS (`IndexFlatIP`, `1024`-d L2-normalized `qwen3-embedding:0.6b`) + JSON metadata + manifest pointer swap, with safe rollback (`tools/rollback_index.py`).
+  - `rag/pdf_retriever.py`: Hybrid semantic + lexical retrieval with calibrated abstention floors (`PRAGYA_MIN_SEMANTIC_SCORE=0.50`, `PRAGYA_MIN_HYBRID_SCORE=0.40`).
+- **Claim-First Reasoning & Verification (`reasoning/pragya_engine.py`, `rag/evidence_validator.py`, `rag/text_quality.py`):**
+  - **Pass 1:** Packages clean sentences (`<= 2,400` chars), prompts the LLM (`qwen3:4b`, `num_predict=300`, `num_ctx=2048`, `temperature=0`, `think=False`) for up to 3 English claims citing exact sentence IDs (`c<chunk_id>.s<n>`).
+  - **Server-Side Verification:** Verifies every sentence ID, sets quotes verbatim from indexed text, validates each claim against its cited sentence(s) (4-state: `SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONTRADICTED`, `UNSUPPORTED`), withholds contradicted/unsupported claims, and abstains (`ABSTAINED_NO_VERIFIED_CLAIMS`) or degrades (`GENERATION_UNAVAILABLE`, HTTP 200) cleanly.
+  - **Pass 2 (`POST /translate-claims`):** Translates verified English claims on demand for owner-bound `answer_id`s with numeric-multiset, Latin-acronym, negation-parity, and quantifier-scope integrity checks.
+  - **Caching & Providers:** Bounded LRU query-embedding cache, generation-aware answer cache (`cached: true`), configurable `keep_alive` (`30m`) + dual startup warm-up, optional `PRAGYA_OLLAMA_AUTH_TOKEN` Bearer auth, and optional OpenAI-compatible provider behind `PRAGYA_LLM_PROVIDER=openai_compat` (off by default).
 
-PRAGYA addresses these issues by enforcing:
-- **Zero-trust LLM verification:** LLM-generated citations, chunk IDs, page numbers, and verbatim quotes are verified server-side against retrieved FAISS chunks.
-- **Explicit abstention:** When no indexed passage meets calibrated semantic and hybrid relevance thresholds, PRAGYA abstains rather than guessing.
-- **4-state claim validation:** Factual claims are independently classified as `SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONTRADICTED`, or `UNSUPPORTED`.
-- **Multilingual accessibility:** Citizens and researchers can query and inspect policy evidence in English, Hindi, Tamil, and Telugu.
-
----
-
-## 3. System Architecture
-
-```text
-┌─────────────────────────────┐         ┌──────────────────────────────────────┐
-│  React + Vite Frontend      │  HTTP   │  FastAPI Backend (backend/main.py)   │
-│  - PRAGYA V2 Institutional  │ ◄─────► │  - Auth (scrypt + HS256 JWT Cookies) │
-│    UI (EN / HI / TA / TE)   │         │  - Rate Limiting & RBAC              │
-│  - Clickable Source Modal   │         │  - /ask, /search, /validate-claim    │
-│  - Live + Offline Insights  │         │  - /documents/{src}/page/{page}      │
-└─────────────────────────────┘         │  - /metrics, /health, /admin/reindex │
-                                        └──────────────────┬───────────────────┘
-                                                           │
-                    ┌──────────────────────────────────────┼────────────────────────────────────┐
-                    ▼                                      ▼                                    ▼
-┌─────────────────────────────────┐  ┌─────────────────────────────────────┐  ┌─────────────────────────────┐
-│  Hybrid Retriever & FAISS       │  │  Reasoning & Verification Engine    │  │  Local Ollama Runtime       │
-│  - rag/pdf_vector_store.py      │  │  - reasoning/pragya_engine.py       │  │  - qwen3-embedding:0.6b     │
-│  - rag/pdf_retriever.py         │  │  - rag/evidence_validator.py        │  │    (1024-d, multilingual)   │
-│  - rag/embedding_model.py       │  │  - rag/language_utils.py            │  │  - qwen3:4b (JSON synthesis)│
-│  - Generation-based atomic save │  │  - Cross-doc synthesis & conflicts  │  │  - 100% local / offline     │
-└─────────────────────────────────┘  └─────────────────────────────────────┘  └─────────────────────────────┘
-```
+### Active Knowledge Base (`gen_4`)
+- **Active Generation:** `gen_4` (`848` vectors, `1024`-d, `qwen3-embedding:0.6b`; `gen_3` preserved intact for rollback via `tools/rollback_index.py`).
+- **Indexed Documents (3):**
+  1. `077194aa2083f03594da53e3723382ad.pdf` — NTA High-Level Committee Report (`375` chunks, `0` garbled)
+  2. `School-Education-System-in-India.pdf` — NITI Aayog School Education Report (`468` chunks, `0` garbled)
+  3. `PRAGYA_Rural_Education_Transport_Policy_Brief.pdf` — Synthetic Demo Brief (`5` chunks; excluded by default in production via `PRAGYA_INCLUDE_DEMO_DOCS=false`)
 
 ---
 
-## 4. RAG Pipeline
+## 2. Verified vs Not Verified
 
-1. **PDF Extraction (`rag/pdf_loader.py`):** Extracts text page-by-page using PyMuPDF (`fitz`) while preserving original filenames, page numbers, and detected section headings.
-2. **Chunking (`rag/chunker.py`):** Splits page text into overlapping evidence chunks with page and section provenance.
-3. **Embedding Generation (`rag/embedding_model.py`):** Uses `qwen3-embedding:0.6b` (`1024`-dimensional L2-normalized vectors) via local Ollama with `num_ctx=1024`, bounded CPU batching (`batch_size=8`), 2 concurrent workers, and a persistent SHA-256 disk + memory embedding cache.
-4. **Incremental FAISS Persistence (`rag/pdf_vector_store.py`):** Uses generation-based atomic writes (`manifest.json` + versioned `.faiss` and `.json` metadata files) and SHA-256 duplicate detection so incremental indexing never corrupts or duplicates existing vectors.
-5. **Hybrid Retrieval (`rag/pdf_retriever.py`):** Combines FAISS semantic similarity (`IndexFlatIP` on normalized vectors) with lexical keyword overlap, calibrated abstention thresholds (`PRAGYA_MIN_SEMANTIC_SCORE=0.50`, `PRAGYA_MIN_HYBRID_SCORE=0.40`), cross-script scoring calibration for non-Latin scripts, and multi-document diversity for comparison queries.
+All numbers below were produced directly by commands in this repository. Dev/in-sample metrics are **not** claims of out-of-sample generalization.
 
-### Current Indexed Knowledge Base (Generation 3)
-- **Total Vectors:** `831` (`1024`-dimensional, `READY`)
-- **Indexed Documents:** `3`
-  1. `PRAGYA_Rural_Education_Transport_Policy_Brief.pdf` (5 pages, vectors `0–4`)
-  2. `077194aa2083f03594da53e3723382ad.pdf` (164 indexed pages, vectors `5–381`, NTA High-Level Committee Report)
-  3. `School-Education-System-in-India.pdf` (176 indexed pages, vectors `382–830`, NITI Aayog Report)
-
----
-
-## 5. Citation Verification & Claim Validation
-
-- **Server-Side Citation Verification (`reasoning/pragya_engine.py`):** Every LLM citation is checked against actual retrieved chunks. Fabricated chunk IDs, mismatched sources, wrong page numbers, and non-verbatim quotes are rejected and counted in `verification.rejected_citations`.
-- **4-State Claim Validator (`rag/evidence_validator.py`):**
-  - `SUPPORTED`: Claim is directly backed by retrieved text with consistent numbers, polarity, and entity relations.
-  - `PARTIALLY_SUPPORTED`: Related evidence exists, but key qualifiers or details are incomplete.
-  - `CONTRADICTED`: Direct numerical contradiction (with unit-aware matching so percentages and years are never cross-compared), negation/antonym conflict, or reversed causal/directional relationship.
-  - `UNSUPPORTED`: Insufficient or absent evidence in retrieved passages.
-- **Clickable Source Inspection:** Every citation in Ask PRAGYA and Claim Validation opens the **Source Page Inspector Modal**, backed by `GET /documents/{source}/page/{page}`.
+| Area | Status | Measured Evidence & Caveats |
+| --- | --- | --- |
+| **Automated Test Suite** | **Verified** | `80 passed, 0 failed` (`python -m pytest -p no:cacheprovider -q`) covering auth, RBAC, upload hardening, validator rules, claim-first engine, Pass 2 translation, demo registry, B2 decoder/chunker/rollback, caches/providers, and seed bootstrap. |
+| **NTA PDF Garble Elimination (`gen_4`)** | **Verified** | `gen_3` had `234/377` (62.1%) NTA chunks `>=10%` garbled (`26/40` garbled hits across 10 NTA queries). `gen_4` has **`0/848` garbled chunks** (`0` control chars) and **`0/40` garbled hits** on the 10 NTA queries (`+26,722` readable chars gained). |
+| **Embedding Compatibility (`gen_4`)** | **Verified** | `python tools/check_embedding_compat.py --sample-size 50 --min-cosine 0.99`: `min_cosine = 1.0`, `mean_cosine = 1.0`, `dim = 1024`. |
+| **Faithfulness Validator (Dev Set)** | **Verified (Dev-Only)** | `python eval/faithfulness/run_faithfulness_eval.py` (`dev.jsonl`, 50 pairs, lexical+structural): **`44/50` (88.0%)**, Macro-F1 `0.8562`, **`0/40` false-support**. *Dev set only — run `eval/run_heldout.py` on a blind held-out set for generalization.* |
+| **Retrieval Benchmark (`gen_4`, 35 Qs)** | **Verified (In-Sample)** | `eval/run_retrieval_eval.py` on `gen_4`: Recall@1 `83.87%`, Recall@3 `90.32%`, Recall@5 `93.55%`, MRR `0.8774`, Document Accuracy `100%`, Page Accuracy `93.55%`, Abstention `100% (4/4)`. *In-sample benchmark.* |
+| **Cross-Lingual Dev Calibration (45 HI/TA/TE Qs)** | **Measured (Dev-Only)** | `eval/crosslingual/run_crosslingual_eval.py` on `gen_4` (`0.50/0.40`): `17/30` gold pass (`HI 9/10, TA 5/10, TE 3/10`), `1/15` unanswerable above floor (`abstain_rec=0.9333`). *Too small (`n=15`/lang) for final conclusion; native-speaker held-out eval needed.* |
+| **Latency & Caching (Local 100% CPU)** | **Verified (Local CPU)** | Warm EN: `38.96s–41.13s` (all `SUPPORTED`, 0 timeouts); Repeated cached query: **`0.025s` (25 ms)**; Unanswerable EN: `0.18s`; HI/TA w/ Pass 2: `99.2s–130.2s` (1 Pass 2 timeout at 60s on CPU). *GPU-backed Ollama host recommended for public traffic.* |
+| **Out-of-Sample Faithfulness & Native Indic Fluency** | **Not Verified** | Requires the repository owner to populate `eval/heldout/heldout.jsonl` and run `python eval/run_heldout.py`, plus native-speaker review of Hindi/Tamil/Telugu translations. |
+| **Live Cloud Deployment** | **Not Verified** | Deployment configs (`Dockerfile`, `render.yaml`, `docs/DEPLOY.md`, Vite prod URL guard) are prepared and unit-tested, but not deployed to live Vercel/Render instances. |
 
 ---
 
-## 6. Multilingual Intelligence
+## 3. Running Held-Out Evaluation (Repository Owner)
 
-- **Supported Languages:** English (`en`), Hindi (`hi`), Tamil (`ta`), Telugu (`te`), plus code-mixed queries (e.g., Hinglish, Tanglish, Tenglish).
-- **Language Detection (`rag/language_utils.py`):** Detects Unicode script ratios (Devanagari, Tamil, Telugu, Latin) and code-mixing automatically.
-- **Cross-Lingual Retrieval:** Uses `qwen3-embedding:0.6b` with cross-script hybrid score calibration so Hindi, Tamil, and Telugu queries accurately retrieve English policy passages without being penalized for zero ASCII keyword overlap.
-- **Grounded Multilingual Generation:** Answers are written in the selected/detected language while preserving official policy names, numbers, dates, and exact verbatim source quotations.
+To measure out-of-sample faithfulness on your private held-out dataset without modifying repository state:
 
----
-
-## 7. Cross-Document Reasoning & Conflict Detection
-
-When a query asks to compare policies or spans multiple reports:
-- `rag/pdf_retriever.py` detects cross-document intent (`is_cross_document_query`) and reserves representation from each relevant indexed document before filling remaining `top_k` slots.
-- `reasoning/pragya_engine.py` returns `evidence_by_document` (grouped by source file and sorted pages) and `cross_document_analysis` (`multi_document`, `document_count`, `documents_compared`, `has_conflicts`, `conflicting_claims`).
+1. Place your private JSONL file at `eval/heldout/heldout.jsonl` (each line: `{"id", "category", "language", "claim", "passage", "expected"}`).
+2. Run:
+   ```bash
+   python eval/run_heldout.py --dataset eval/heldout/heldout.jsonl
+   ```
+3. Inspect `false_support.rate`, `by_category`, and `by_language` in the JSON output.
 
 ---
 
-## 8. Retrieval Evaluation & Benchmarks
+## 4. Quick Start (Local Development)
 
-Evaluated offline using `eval/run_retrieval_eval.py` against `eval/retrieval_eval_dataset.json` (35 ground-truth questions verified directly against indexed passages: 31 answerable + 4 unanswerable/abstention cases across 13 categories and 4 languages).
-
-| Metric | V3 Baseline | V3 Final (After Cross-Lingual & Multi-Doc Calibration) |
-| :--- | :---: | :---: |
-| **Recall@1** | 83.87% | **90.32%** |
-| **Recall@3** | 87.10% | **93.55%** |
-| **Recall@5** | 87.10% | **93.55%** |
-| **MRR** | 0.8548 | **0.9194** |
-| **Document Accuracy** | 93.55% | **100.0%** |
-| **Page Accuracy** | 87.10% | **93.55%** |
-| **Abstention Accuracy** | 100.0% (4/4) | **100.0% (4/4)** |
-| **Hindi / Tamil / Telugu / Code-Mixed Recall@3** | 50% / 50% / 100% / 100% | **100% / 100% / 100% / 100%** |
-
-*Evaluation report is persisted at `data/state/eval_report.json` and displayed separately from live runtime metrics in the Insights dashboard.*
-
----
-
-## 9. Security & Trustworthiness Architecture
-
-- **Authentication (`backend/auth.py`):** Per-user salted `scrypt` password hashing, HS256 JWT tokens in `HttpOnly` `SameSite=Lax` cookies, server-side token revocation on logout, and role-based access control (`user` vs `admin`).
-- **Upload Hardening (`backend/upload_store.py`):** Strict filename sanitization, PDF header + PyMuPDF structural validation, bounded upload size (`MAX_UPLOAD_BYTES`), duplicate protection (`409` or versioned suffix), concurrency semaphore, and atomic writes.
-- **Rate Limiting & Safe Errors:** Per-IP sliding-window rate limiter and sanitized client-facing error messages that never leak stack traces or secrets.
-
----
-
-## 10. API Reference
-
-| Method | Endpoint | Auth | Description |
-| :--- | :--- | :---: | :--- |
-| `GET` | `/health` | Public | Live runtime health (Ollama, FAISS status, vectors, generation). |
-| `GET` | `/metrics` | Public | Live operational telemetry strictly separated from offline benchmark report. |
-| `GET` | `/documents` | Public | List indexed and uploading documents with page/chunk counts. |
-| `GET` | `/documents/{source}/page/{page}` | Public | Inspect verified indexed chunks and text for a specific document page. |
-| `GET` | `/search?q=...` | Public | Hybrid semantic + lexical evidence search with relevance thresholds. |
-| `POST` | `/ask` | User | Evidence-grounded Q&A with citation verification, claim validation, and cross-document synthesis. |
-| `POST` | `/validate-claim` | User | Standalone 4-state claim validation (`SUPPORTED`, `PARTIALLY_SUPPORTED`, `CONTRADICTED`, `UNSUPPORTED`). |
-| `POST` | `/documents/upload` | Admin | Upload and incrementally index a PDF document in the background. |
-| `POST` | `/admin/reindex` | Admin | Incrementally index any unindexed PDFs in `data/pdfs/`. |
-| `POST` | `/auth/register`, `/auth/login`, `/auth/logout`, `/auth/me` | — | Account registration, login, logout revocation, and session inspection. |
-
----
-
-## 11. Frontend Architecture
-
-Built with React 18, Vite, and Lucide icons using the **PRAGYA V2 Institutional Design System**:
-- Compact collapsible sidebar (`222px`), architectural mastheads, and multi-surface dashboard.
-- Full 4-language UI (`frontend/src/locales/{en,hi,ta,te}.json`) persisted in `localStorage`.
-- Golden Gateway of India architectural footer with tricolour wave divider.
-- Clickable citations with **Source Page Inspector Modal** (`SourceInspectorModal.jsx`) and **Evaluation & Reliability Dashboard** (`Insights` in `WorkspaceSecondary.jsx`).
-
----
-
-## 12. Installation & Local Setup
-
-### Prerequisites
-- Python `3.11+` (tested on `3.13.15`)
-- Node.js `18+` (tested on `v24.19.0`)
-- [Ollama](https://ollama.com/) running locally with:
-  ```bash
-  ollama pull qwen3-embedding:0.6b
-  ollama pull qwen3:4b
-  ```
-
-### Backend Setup
 ```bash
+# Backend
 pip install -r requirements.txt
-uvicorn backend.main:app --host 127.0.0.1 --port 8000
-```
+ollama pull qwen3-embedding:0.6b
+ollama pull qwen3:4b
+uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1
 
-### Frontend Setup
-```bash
+# Frontend (separate terminal)
 cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`.
 
----
-
-## 13. Running Tests & Evaluation
-
-```bash
-# Run complete automated test suite
-python -m pytest -v
-
-# Run offline retrieval evaluation benchmark (requires local Ollama)
-python eval/run_retrieval_eval.py
-
-# Production frontend build check
-cd frontend
-npm run build
-```
-
----
-
-## 14. Deployment Guide
-
-- **Frontend (Vercel):** Configured via `frontend/vercel.json` (SPA rewrites + Vite build). Set environment variable `VITE_API_BASE_URL` to your deployed FastAPI backend URL.
-- **Backend (Docker / Render):** Use the included `Dockerfile` and `render.yaml`. Set `PRAGYA_ENV=production`, `PRAGYA_JWT_SECRET`, `PRAGYA_CORS_ORIGINS`, and `PRAGYA_OLLAMA_HOST` (pointing to your Ollama host or compatible inference endpoint).
-
----
-
-## 15. Known Limitations & Transparency Notes
-
-- **PDF Font Encoding Artifact:** Certain bold/italic headings in `077194aa2083f03594da53e3723382ad.pdf` contain a Pdftools SDK ToUnicode CMap offset in the original PDF file; body text extracts cleanly and original PDFs are preserved unmodified.
-- **CPU Inference Latency:** On CPU-only hosts without GPU acceleration, `qwen3:4b` generation and embedding batches take several seconds per request.
-- **Offline Evaluation Scope:** Retrieval metrics reflect the 35-question verified dataset over the 3 currently indexed policy documents; adding new documents should be followed by re-running `eval/run_retrieval_eval.py`.
-
----
-
-## 16. License & Academic Disclaimer
-
-PRAGYA is an independent academic project. It is **not** affiliated with, endorsed by, or operated by the Government of India or any government ministry or department. Government documents remain the property of their respective publishers.
+For production deployment instructions, environment variable names, persistent disk setup, and rollback procedures, see [docs/DEPLOY.md](docs/DEPLOY.md).
