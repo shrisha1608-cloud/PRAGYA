@@ -1,0 +1,925 @@
+{
+  "C1": {
+    "total_nta_chunks": 377,
+    "ge_10_pct_count": 234,
+    "ge_10_pct_ratio": 0.6207,
+    "ge_30_pct_count": 185,
+    "ge_30_pct_ratio": 0.4907,
+    "ge_50_pct_count": 108,
+    "ge_50_pct_ratio": 0.2865,
+    "vector_ids_ge_30_pct": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      29,
+      31,
+      32,
+      34,
+      35,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      44,
+      45,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      60,
+      61,
+      62,
+      64,
+      65,
+      66,
+      67,
+      68,
+      69,
+      70,
+      72,
+      73,
+      74,
+      75,
+      77,
+      78,
+      79,
+      80,
+      82,
+      83,
+      84,
+      85,
+      86,
+      87,
+      88,
+      89,
+      90,
+      91,
+      92,
+      93,
+      94,
+      95,
+      96,
+      100,
+      101,
+      102,
+      103,
+      104,
+      105,
+      107,
+      108,
+      110,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      129,
+      131,
+      132,
+      134,
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      149,
+      150,
+      152,
+      153,
+      154,
+      156,
+      158,
+      160,
+      161,
+      163,
+      164,
+      165,
+      166,
+      167,
+      169,
+      170,
+      171,
+      172,
+      173,
+      174,
+      177,
+      178,
+      180,
+      186,
+      187,
+      188,
+      190,
+      191,
+      194,
+      195,
+      196,
+      201,
+      203,
+      206,
+      210,
+      212,
+      217,
+      219,
+      220,
+      221,
+      222,
+      224,
+      343,
+      344,
+      346,
+      347,
+      349,
+      350,
+      351,
+      352,
+      353,
+      354,
+      355,
+      356,
+      357,
+      358,
+      359,
+      360,
+      362,
+      363,
+      364,
+      366,
+      367,
+      368,
+      369,
+      370,
+      371,
+      374,
+      376,
+      379
+    ]
+  },
+  "C2": {
+    "total_eval_questions": 35,
+    "questions_touching_garbled_ge_10_pct": 3,
+    "per_question": [
+      {
+        "id": "Q01",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          1,
+          2
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q02",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          2
+        ],
+        "gold_chunk_count": 1,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q03",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          3
+        ],
+        "gold_chunk_count": 1,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q04",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          4
+        ],
+        "gold_chunk_count": 1,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q05",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          5
+        ],
+        "gold_chunk_count": 1,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q06",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          36
+        ],
+        "gold_chunk_count": 4,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q07",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          124
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q08",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          142
+        ],
+        "gold_chunk_count": 3,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q09",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          91
+        ],
+        "gold_chunk_count": 3,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q10",
+        "answerable": true,
+        "expected_docs": [
+          "077194aa2083f03594da53e3723382ad.pdf"
+        ],
+        "expected_pages": [
+          124
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q11",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          186
+        ],
+        "gold_chunk_count": 3,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q12",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          200
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q13",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          212
+        ],
+        "gold_chunk_count": 4,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q14",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          176
+        ],
+        "gold_chunk_count": 4,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q15",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          2
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q16",
+        "answerable": true,
+        "expected_docs": [
+          "077194aa2083f03594da53e3723382ad.pdf"
+        ],
+        "expected_pages": [
+          163
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q17",
+        "answerable": true,
+        "expected_docs": [
+          "077194aa2083f03594da53e3723382ad.pdf"
+        ],
+        "expected_pages": [
+          59
+        ],
+        "gold_chunk_count": 3,
+        "max_garble_ratio": 0.4171,
+        "touches_garbled_ge_10_pct": true
+      },
+      {
+        "id": "Q18",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          174
+        ],
+        "gold_chunk_count": 3,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q19",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          157
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q20",
+        "answerable": true,
+        "expected_docs": [
+          "077194aa2083f03594da53e3723382ad.pdf"
+        ],
+        "expected_pages": [
+          91
+        ],
+        "gold_chunk_count": 5,
+        "max_garble_ratio": 0.3455,
+        "touches_garbled_ge_10_pct": true
+      },
+      {
+        "id": "Q21",
+        "answerable": true,
+        "expected_docs": [
+          "077194aa2083f03594da53e3723382ad.pdf"
+        ],
+        "expected_pages": [
+          138
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q22",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          3,
+          4,
+          5
+        ],
+        "gold_chunk_count": 3,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q23",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          36,
+          166
+        ],
+        "gold_chunk_count": 10,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q24",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf",
+          "077194aa2083f03594da53e3723382ad.pdf"
+        ],
+        "expected_pages": [
+          91,
+          200,
+          212
+        ],
+        "gold_chunk_count": 14,
+        "max_garble_ratio": 0.3455,
+        "touches_garbled_ge_10_pct": true
+      },
+      {
+        "id": "Q25",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf",
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          1,
+          2,
+          166
+        ],
+        "gold_chunk_count": 10,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q26",
+        "answerable": false,
+        "touches_garbled": false,
+        "max_garble_ratio": 0.0
+      },
+      {
+        "id": "Q27",
+        "answerable": false,
+        "touches_garbled": false,
+        "max_garble_ratio": 0.0
+      },
+      {
+        "id": "Q28",
+        "answerable": false,
+        "touches_garbled": false,
+        "max_garble_ratio": 0.0
+      },
+      {
+        "id": "Q29",
+        "answerable": false,
+        "touches_garbled": false,
+        "max_garble_ratio": 0.0
+      },
+      {
+        "id": "Q30",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          4,
+          5
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q31",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          157,
+          212
+        ],
+        "gold_chunk_count": 6,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q32",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          4,
+          5
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q33",
+        "answerable": true,
+        "expected_docs": [
+          "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf"
+        ],
+        "expected_pages": [
+          4,
+          5
+        ],
+        "gold_chunk_count": 2,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q34",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          176,
+          186
+        ],
+        "gold_chunk_count": 7,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      },
+      {
+        "id": "Q35",
+        "answerable": true,
+        "expected_docs": [
+          "School-Education-System-in-India.pdf"
+        ],
+        "expected_pages": [
+          36,
+          142,
+          166
+        ],
+        "gold_chunk_count": 13,
+        "max_garble_ratio": 0.0,
+        "touches_garbled_ge_10_pct": false
+      }
+    ]
+  },
+  "C3": {
+    "queries_tested": 10,
+    "total_returned_chunks": 30,
+    "total_garbled_ge_10_pct": 11,
+    "total_garbled_ge_30_pct": 9,
+    "per_query": [
+      {
+        "query": "NTA structure and governance",
+        "status": "OK",
+        "returned": 4,
+        "garbled_ge_10_pct": 3,
+        "garbled_ge_30_pct": 3,
+        "top_chunks": [
+          {
+            "vector_id": 218,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 94,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 85,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 38,
+            "garble_ratio": 0.757
+          },
+          {
+            "vector_id": 56,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 28,
+            "garble_ratio": 0.434
+          },
+          {
+            "vector_id": 15,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 10,
+            "garble_ratio": 0.524
+          }
+        ]
+      },
+      {
+        "query": "CUET reform recommendations",
+        "status": "OK",
+        "returned": 4,
+        "garbled_ge_10_pct": 1,
+        "garbled_ge_30_pct": 0,
+        "top_chunks": [
+          {
+            "vector_id": 99,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 44,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 671,
+            "source": "School-Education-System-in-India.pdf",
+            "page": 159,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 33,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 16,
+            "garble_ratio": 0.28
+          },
+          {
+            "vector_id": 494,
+            "source": "School-Education-System-in-India.pdf",
+            "page": 81,
+            "garble_ratio": 0.0
+          }
+        ]
+      },
+      {
+        "query": "question paper security",
+        "status": "OK",
+        "returned": 4,
+        "garbled_ge_10_pct": 1,
+        "garbled_ge_30_pct": 1,
+        "top_chunks": [
+          {
+            "vector_id": 320,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 155,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 319,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 154,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 265,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 124,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 115,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 52,
+            "garble_ratio": 0.46
+          }
+        ]
+      },
+      {
+        "query": "grievance redressal",
+        "status": "NO_RELEVANT_EVIDENCE",
+        "returned": 0,
+        "garbled_ge_10_pct": 0,
+        "garbled_ge_30_pct": 0,
+        "top_chunks": []
+      },
+      {
+        "query": "exam centre selection",
+        "status": "OK",
+        "returned": 4,
+        "garbled_ge_10_pct": 1,
+        "garbled_ge_30_pct": 1,
+        "top_chunks": [
+          {
+            "vector_id": 281,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 133,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 315,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 152,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 330,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 160,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 52,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 27,
+            "garble_ratio": 0.502
+          }
+        ]
+      },
+      {
+        "query": "normalisation of scores",
+        "status": "OK",
+        "returned": 2,
+        "garbled_ge_10_pct": 0,
+        "garbled_ge_30_pct": 0,
+        "top_chunks": [
+          {
+            "vector_id": 324,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 157,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 262,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 122,
+            "garble_ratio": 0.0
+          }
+        ]
+      },
+      {
+        "query": "multi-stage testing",
+        "status": "OK",
+        "returned": 4,
+        "garbled_ge_10_pct": 4,
+        "garbled_ge_30_pct": 3,
+        "top_chunks": [
+          {
+            "vector_id": 98,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 43,
+            "garble_ratio": 0.228
+          },
+          {
+            "vector_id": 17,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 11,
+            "garble_ratio": 0.579
+          },
+          {
+            "vector_id": 21,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 12,
+            "garble_ratio": 0.569
+          },
+          {
+            "vector_id": 112,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 50,
+            "garble_ratio": 0.5
+          }
+        ]
+      },
+      {
+        "query": "language of exam",
+        "status": "OK",
+        "returned": 2,
+        "garbled_ge_10_pct": 1,
+        "garbled_ge_30_pct": 1,
+        "top_chunks": [
+          {
+            "vector_id": 52,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 27,
+            "garble_ratio": 0.502
+          },
+          {
+            "vector_id": 63,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 30,
+            "garble_ratio": 0.0
+          }
+        ]
+      },
+      {
+        "query": "cost to candidates",
+        "status": "OK",
+        "returned": 4,
+        "garbled_ge_10_pct": 0,
+        "garbled_ge_30_pct": 0,
+        "top_chunks": [
+          {
+            "vector_id": 258,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 120,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 304,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 147,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 261,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 122,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 323,
+            "source": "077194aa2083f03594da53e3723382ad.pdf",
+            "page": 156,
+            "garble_ratio": 0.0
+          }
+        ]
+      },
+      {
+        "query": "role of states",
+        "status": "OK",
+        "returned": 2,
+        "garbled_ge_10_pct": 0,
+        "garbled_ge_30_pct": 0,
+        "top_chunks": [
+          {
+            "vector_id": 489,
+            "source": "School-Education-System-in-India.pdf",
+            "page": 79,
+            "garble_ratio": 0.0
+          },
+          {
+            "vector_id": 673,
+            "source": "School-Education-System-in-India.pdf",
+            "page": 160,
+            "garble_ratio": 0.0
+          }
+        ]
+      }
+    ]
+  }
+}
