@@ -247,6 +247,7 @@ def test_full_rag_workflow_and_upstream_error_handling(api_client, monkeypatch):
     assert vc_bad["status"] == "CONTRADICTED"
 
     # Stage 3F: Upstream LLM failure returns HTTP 200 GENERATION_UNAVAILABLE with retrieved sentences
+    engine.clear_answer_cache()
     def failing_llm(*_a, **_k):
         raise UpstreamLLMError("secret internal stack trace")
 

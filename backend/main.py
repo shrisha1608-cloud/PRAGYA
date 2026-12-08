@@ -98,7 +98,12 @@ async def lifespan(_app: FastAPI):
         from rag.embedding_model import load_model
         load_model(verbose=False)
     except Exception:
-        logger.info("Embedding model warmup deferred until Ollama is reachable.")
+        logger.info("Embedding model warmup deferred until model service is reachable.")
+    try:
+        from llm.qwen import warm_model
+        warm_model(verbose=False)
+    except Exception:
+        logger.info("Generation model warmup deferred until model service is reachable.")
     yield
 
 
@@ -207,11 +212,11 @@ class RegisterRequest(BaseModel):
 def _public_error(error: Exception) -> str:
     """Keep internal tracebacks and secrets out of client responses."""
     message = str(error).lower()
-    if "ollama" in message or "connection" in message or "timeout" in message:
-        return "The local Ollama service or configured model is unavailable. Start Ollama and retry."
+    if "ollama" in message or "model service" in message or "connection" in message or "timeout" in message:
+        return "The AI model service is currently unavailable. Please retry shortly."
     if "faiss" in message or "metadata" in message or "index" in message:
         return "The local evidence index is unavailable or inconsistent. Check or rebuild the evidence index and retry."
-    return "PRAGYA could not complete this request. Please retry or check the local system status."
+    return "PRAGYA could not complete this request. Please retry or check the system status."
 
 
 def _metadata_documents() -> list[dict]:

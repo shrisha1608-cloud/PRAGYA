@@ -66,9 +66,15 @@ UPLOAD_DIR = DATA_DIR / "pdfs"
 INDEX_DIR = DATA_DIR / "index"
 STATE_DIR = DATA_DIR / "state"
 
-# Local Ollama / LLM configuration
+# Model service / provider configuration (default: Ollama)
+LLM_PROVIDER = os.getenv("PRAGYA_LLM_PROVIDER", "ollama").strip().lower()
+EMBEDDING_PROVIDER = os.getenv("PRAGYA_EMBEDDING_PROVIDER", "ollama").strip().lower()
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA_AUTH_TOKEN = os.getenv("PRAGYA_OLLAMA_AUTH_TOKEN", "").strip()
+OPENAI_BASE_URL = os.getenv("PRAGYA_OPENAI_BASE_URL", "").strip().rstrip("/")
+OPENAI_API_KEY = os.getenv("PRAGYA_OPENAI_API_KEY", "").strip()
 QWEN_MODEL = os.getenv("PRAGYA_QWEN_MODEL", "qwen3:4b")
+LLM_KEEP_ALIVE = os.getenv("PRAGYA_LLM_KEEP_ALIVE", "30m")
 EMBEDDING_MODEL = os.getenv("PRAGYA_EMBEDDING_MODEL", "qwen3-embedding:0.6b")
 EMBEDDING_KEEP_ALIVE = os.getenv("PRAGYA_EMBEDDING_KEEP_ALIVE", "30m")
 EMBEDDING_DIMENSION = _get_int("PRAGYA_EMBEDDING_DIMENSION", 1024, minimum=1)
@@ -76,6 +82,8 @@ EMBEDDING_BATCH_SIZE = _get_int("PRAGYA_EMBEDDING_BATCH_SIZE", 8, minimum=1)
 EMBEDDING_WORKERS = _get_int("PRAGYA_EMBEDDING_WORKERS", 2, minimum=1)
 EMBEDDING_NUM_CTX = _get_int("PRAGYA_EMBEDDING_NUM_CTX", 1024, minimum=128)
 EMBEDDING_CACHE_ENABLED = _get_bool("PRAGYA_EMBEDDING_CACHE", True)
+QUERY_EMBED_CACHE_MAX_ENTRIES = _get_int("PRAGYA_QUERY_EMBED_CACHE_MAX_ENTRIES", 256, minimum=0)
+ANSWER_CACHE_MAX_ENTRIES = _get_int("PRAGYA_ANSWER_CACHE_MAX_ENTRIES", 128, minimum=0)
 OLLAMA_TIMEOUT_SECONDS = _get_float("PRAGYA_OLLAMA_TIMEOUT_SECONDS", 120.0, minimum=1.0)
 TRANSLATE_TIMEOUT_SECONDS = _get_float("PRAGYA_TRANSLATE_TIMEOUT_SECONDS", 60.0, minimum=1.0)
 OLLAMA_MAX_CONCURRENCY = _get_int("PRAGYA_OLLAMA_MAX_CONCURRENCY", 2, minimum=1)

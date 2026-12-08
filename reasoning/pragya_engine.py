@@ -17,6 +17,8 @@ Pipeline:
 
 from __future__ import annotations
 
+import copy
+import hashlib
 import json
 import logging
 import re
@@ -27,10 +29,15 @@ from collections import Counter, OrderedDict
 from typing import Dict, List, Optional, Tuple
 
 from backend.config import (
+    ANSWER_CACHE_MAX_ENTRIES as _CFG_ANSWER_CACHE_MAX_ENTRIES,
     ASK_TOP_K,
+    EMBEDDING_MODEL,
     ENABLE_LLM_ENTAILMENT,
     ENABLE_QUERY_REWRITE,
     LLM_JSON_RETRIES,
+    MIN_HYBRID_SCORE,
+    MIN_SEMANTIC_SCORE,
+    QWEN_MODEL,
     TRANSLATE_TIMEOUT_SECONDS,
 )
 from backend.document_registry import get_document_meta, is_demo_document, should_include_demo_docs
@@ -46,6 +53,7 @@ from rag.evidence_validator import (
 )
 from rag.language_utils import detect_language, is_cross_document_query
 from rag.pdf_retriever import search_with_diagnostics
+from rag.pdf_vector_store import get_index_health
 from rag.text_quality import package_sentences
 
 logger = logging.getLogger("pragya.engine")
@@ -55,7 +63,7 @@ PASS1_EVIDENCE_MAX_CHARS = 2400
 PASS1_NUM_PREDICT = 300
 PASS1_NUM_CTX = 2048
 PASS2_NUM_PREDICT = 400
-PASS2_NUM_CTX = 1024
+PASS2_NUM_CTX = 2048
 
 ANSWER_CACHE_TTL_SECONDS = 900  # 15 minutes
 ANSWER_CACHE_MAX_ENTRIES = 200
@@ -72,6 +80,33 @@ _ACRONYM_RE = re.compile(r"\b[A-Z]{2,}\b")
 # Thread-safe in-memory TTL cache for verified answers (keyed by answer_id)
 _CACHE_LOCK = threading.Lock()
 _ANSWER_CACHE: "OrderedDict[str, Dict]" = OrderedDict()
+
+# Generation-aware LRU answer cache keyed by (normalized_question, lang, index_generation, config_hash)
+_QUERY_ANSWER_LOCK = threading.Lock()
+_QUERY_ANSWER_CACHE: "OrderedDict[tuple, Dict]" = OrderedDict()
+QUERY_ANSWER_CACHE_MAX = _CFG_ANSWER_CACHE_MAX_ENTRIES
+
+
+def clear_answer_cache() -> None:
+    """Clear both verified-claim translation cache and generation-aware answer cache."""
+    with _CACHE_LOCK:
+        _ANSWER_CACHE.clear()
+    with _QUERY_ANSWER_LOCK:
+        _QUERY_ANSWER_CACHE.clear()
+
+
+def _answer_cache_key(cleaned_query: str, response_lang: str) -> tuple:
+    norm_q = " ".join(cleaned_query.lower().split())
+    try:
+        gen = int((get_index_health() or {}).get("generation") or 0)
+    except Exception:
+        gen = 0
+    cfg_raw = (
+        f"{QWEN_MODEL}|{EMBEDDING_MODEL}|{MIN_SEMANTIC_SCORE}|{MIN_HYBRID_SCORE}|"
+        f"{ASK_TOP_K}|{ENABLE_QUERY_REWRITE}|{should_include_demo_docs()}"
+    )
+    cfg_hash = hashlib.sha256(cfg_raw.encode("utf-8")).hexdigest()[:16]
+    return (norm_q, response_lang, gen, cfg_hash)
 
 
 # =============================================================
@@ -122,11 +157,6 @@ def get_cached_answer(answer_id: str) -> Optional[Dict]:
             return None
         _ANSWER_CACHE.move_to_end(answer_id)
         return entry
-
-
-def clear_answer_cache() -> None:
-    with _CACHE_LOCK:
-        _ANSWER_CACHE.clear()
 
 
 # =============================================================
@@ -351,6 +381,21 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
         response_lang = detected_lang
     else:
         response_lang = "en"
+
+    # Stage 8: Generation-aware LRU answer cache lookup (preserves full verification data)
+    cache_key = _answer_cache_key(cleaned_query, response_lang)
+    if QUERY_ANSWER_CACHE_MAX > 0:
+        with _QUERY_ANSWER_LOCK:
+            cached_payload = _QUERY_ANSWER_CACHE.get(cache_key)
+            if cached_payload is not None:
+                _QUERY_ANSWER_CACHE.move_to_end(cache_key)
+                hit = copy.deepcopy(cached_payload)
+                hit["cached"] = True
+                if hit.get("displayed_claims"):
+                    fresh_aid = secrets.token_urlsafe(24)
+                    _store_verified_answer(fresh_aid, hit["displayed_claims"], owner_id=user_id)
+                    hit["answer_id"] = fresh_aid
+                return hit
 
     # 1. Retrieve evidence with relevance thresholds
     diag = search_with_diagnostics(
@@ -670,8 +715,9 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
     answer_id = secrets.token_urlsafe(24)
     _store_verified_answer(answer_id, displayed_claims, owner_id=user_id)
 
-    return {
+    payload = {
         "answer_id": answer_id,
+        "cached": False,
         "abstained": False,
         "retrieval_status": "OK",
         "detected_language": detected_lang,
@@ -698,6 +744,15 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
         },
         **_empty_legacy_fields(),
     }
+
+    if QUERY_ANSWER_CACHE_MAX > 0:
+        with _QUERY_ANSWER_LOCK:
+            _QUERY_ANSWER_CACHE[cache_key] = copy.deepcopy(payload)
+            _QUERY_ANSWER_CACHE.move_to_end(cache_key)
+            while len(_QUERY_ANSWER_CACHE) > QUERY_ANSWER_CACHE_MAX:
+                _QUERY_ANSWER_CACHE.popitem(last=False)
+
+    return payload
 
 
 # =============================================================

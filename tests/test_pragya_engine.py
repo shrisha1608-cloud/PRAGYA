@@ -127,6 +127,7 @@ def test_analyze_overrides_llm_claim_status_with_server_validation(monkeypatch):
 
 
 def test_analyze_retries_malformed_json_then_degrades_to_generation_unavailable(monkeypatch):
+    engine.clear_answer_cache()
     attempts = {"count": 0}
 
     monkeypatch.setattr(

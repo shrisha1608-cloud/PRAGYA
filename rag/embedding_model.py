@@ -13,8 +13,11 @@ Optimizations:
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import threading
+import urllib.request
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List
@@ -29,10 +32,15 @@ from backend.config import (
     EMBEDDING_KEEP_ALIVE,
     EMBEDDING_MODEL as _CFG_EMBEDDING_MODEL,
     EMBEDDING_NUM_CTX,
+    EMBEDDING_PROVIDER,
     EMBEDDING_WORKERS,
     INDEX_DIR,
+    OLLAMA_AUTH_TOKEN,
     OLLAMA_HOST as _CFG_OLLAMA_HOST,
     OLLAMA_TIMEOUT_SECONDS,
+    OPENAI_API_KEY,
+    OPENAI_BASE_URL,
+    QUERY_EMBED_CACHE_MAX_ENTRIES,
 )
 
 # ============================================================
@@ -63,6 +71,15 @@ _CACHE_LOCK = threading.Lock()
 _CACHE_LOADED = False
 _CACHE_DIRTY = False
 _EMBED_CACHE: Dict[str, np.ndarray] = {}
+
+_QUERY_LRU_LOCK = threading.Lock()
+_QUERY_LRU_CACHE: "OrderedDict[str, np.ndarray]" = OrderedDict()
+
+
+def clear_query_embed_cache() -> None:
+    """Clear the bounded in-memory query embedding LRU cache."""
+    with _QUERY_LRU_LOCK:
+        _QUERY_LRU_CACHE.clear()
 
 
 def _cache_key(text: str) -> str:
@@ -111,17 +128,17 @@ def _save_disk_cache() -> None:
 
 
 def get_client():
-    """Return the process-wide Ollama client (created once)."""
+    """Return the process-wide Ollama client (created once) with optional Bearer auth header."""
     global _CLIENT
     if _CLIENT is not None:
         return _CLIENT
     with _CLIENT_LOCK:
         if _CLIENT is None:
+            kwargs: Dict = {"host": OLLAMA_HOST, "timeout": OLLAMA_TIMEOUT_SECONDS}
+            if OLLAMA_AUTH_TOKEN:
+                kwargs["headers"] = {"Authorization": f"Bearer {OLLAMA_AUTH_TOKEN}"}
             try:
-                _CLIENT = ollama.Client(
-                    host=OLLAMA_HOST,
-                    timeout=OLLAMA_TIMEOUT_SECONDS,
-                )
+                _CLIENT = ollama.Client(**kwargs)
             except TypeError:
                 _CLIENT = ollama.Client(host=OLLAMA_HOST)
     return _CLIENT
@@ -176,7 +193,26 @@ def reset_model_cache():
 # ============================================================
 
 def _embed_request(texts: List[str]):
-    """One Ollama request for a batch of texts with optimized context window."""
+    """One provider request for a batch of texts with optimized context window."""
+    if EMBEDDING_PROVIDER == "openai_compat":
+        if not OPENAI_BASE_URL:
+            raise RuntimeError("PRAGYA_OPENAI_BASE_URL is required when PRAGYA_EMBEDDING_PROVIDER=openai_compat.")
+        url = f"{OPENAI_BASE_URL}/embeddings"
+        payload = {"model": EMBEDDING_MODEL, "input": texts}
+        headers = {"Content-Type": "application/json"}
+        if OPENAI_API_KEY:
+            headers["Authorization"] = f"Bearer {OPENAI_API_KEY}"
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=OLLAMA_TIMEOUT_SECONDS) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        data = sorted(body.get("data") or [], key=lambda d: d.get("index", 0))
+        return [item["embedding"] for item in data]
+
     load_model()
     client = get_client()
 
@@ -327,7 +363,25 @@ def embed_texts(
     return vectors
 
 
+def embed_query(text: str) -> np.ndarray:
+    """Embed a single query using the bounded in-memory LRU cache."""
+    if QUERY_EMBED_CACHE_MAX_ENTRIES > 0:
+        key = _cache_key(text)
+        with _QUERY_LRU_LOCK:
+            cached = _QUERY_LRU_CACHE.get(key)
+            if cached is not None:
+                _QUERY_LRU_CACHE.move_to_end(key)
+                return cached.copy()
+    vec = embed_texts([text])[0]
+    if QUERY_EMBED_CACHE_MAX_ENTRIES > 0:
+        with _QUERY_LRU_LOCK:
+            _QUERY_LRU_CACHE[key] = vec.copy()
+            _QUERY_LRU_CACHE.move_to_end(key)
+            while len(_QUERY_LRU_CACHE) > QUERY_EMBED_CACHE_MAX_ENTRIES:
+                _QUERY_LRU_CACHE.popitem(last=False)
+    return vec
+
+
 def embed_text(text):
-    """Embed a single text (queries, claims) using the shared model + cache."""
-    vectors = embed_texts([text])
-    return vectors[0]
+    """Embed a single text (queries, claims) using the shared model + LRU cache."""
+    return embed_query(text)

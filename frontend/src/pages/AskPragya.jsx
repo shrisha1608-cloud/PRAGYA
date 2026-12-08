@@ -20,6 +20,7 @@ export default function AskPragya() {
   const [question, setQuestion] = useState('')
   const [askedQuestion, setAskedQuestion] = useState('')
   const [loading, setLoading] = useState(false)
+  const [loadingPhase, setLoadingPhase] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [inspectedSource, setInspectedSource] = useState(null)
@@ -32,9 +33,13 @@ export default function AskPragya() {
     setQuestion(final)
     setAskedQuestion(final)
     setLoading(true)
+    setLoadingPhase('Retrieving relevant passages…')
     setError('')
     setTranslatedClaims(null)
     setTranslating(false)
+    const phaseTimer = window.setTimeout(() => {
+      setLoadingPhase('Generating & verifying claims…')
+    }, 1500)
     try {
       const data = await askPragya(final, lang)
       const res = data.result || data
@@ -50,7 +55,9 @@ export default function AskPragya() {
       setResult(null)
       setError(err?.message || t('ask.errorFallback'))
     } finally {
+      window.clearTimeout(phaseTimer)
       setLoading(false)
+      setLoadingPhase('')
     }
   }
 
@@ -109,7 +116,7 @@ export default function AskPragya() {
           </div>
         </section>
 
-        {loading && <LoadingState message={t('ask.loading')} />}
+        {loading && <LoadingState message={loadingPhase || t('ask.loading')} />}
         {!loading && error && <ErrorState message={error} />}
         {!loading && !error && !result && (
           <EmptyState title={t('ask.emptyTitle')} message={t('ask.emptyMsg')} />
@@ -220,6 +227,8 @@ export default function AskPragya() {
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <StatusBadge status={result.overall_status} />
+                  {result.cached && <StatusBadge status="CACHED" label="Cached" tone="neutral" />}
+                  {result.pre_verified_example && <StatusBadge status="EXAMPLE" label="Pre-verified example" tone="neutral" />}
                   {result.confidence && <StatusBadge status={result.confidence} label={t('ask.confidence', { level: result.confidence })} tone="neutral" />}
                 </div>
               </div>

@@ -76,3 +76,18 @@
 - **Checksums Verified:**
   - `gen_3` (UNCHANGED): `pragya_pdf.faiss` = `F8DD7D88753FBF3DDD4051DE4F878D872AC104A6B24E4BB145BE8143ED48356B`, `metadata_pdf.json` = `72F2125905AC24FFDBE403BBC05D2FA36C3378E653198934A7AD1F44D83A24D3`.
   - `gen_4` (ACTIVE): `pragya_pdf.faiss` = `A67536FACED7145A724E344ECC5426D396751DFDF6C8E27F308C0E5457F2D720`, `metadata_pdf.json` = `E8D773FCF3B4C9DAA53B30CB8B1D78BF382D6750042F11CB35A313191A70EE4D`.
+
+### Stage 8 — Speed & Provider Interface (No Loss of Verification)
+- **Status:** DONE
+- **Summary:**
+  - Configured `PRAGYA_LLM_KEEP_ALIVE` (`30m`) & `PRAGYA_EMBEDDING_KEEP_ALIVE` (`30m`) with unified `num_ctx=2048` across warmup/Pass 1/Pass 2 (avoiding KV-cache reallocations) and startup warmup for both models in `backend/main.py` lifespan.
+  - Added bounded in-memory LRU query-embedding cache (`rag/embedding_model.py:embed_query`) and generation-aware LRU answer cache (`reasoning/pragya_engine.py`) keyed by `(normalized_question, lang, index_generation, config_hash)` returning `"cached": True` with fresh owner-bound `answer_id` and full verification data.
+  - Added provider interface in `llm/qwen.py` & `rag/embedding_model.py`: default `ollama` with optional `PRAGYA_OLLAMA_AUTH_TOKEN` (`Authorization: Bearer ...`), OpenAI-compatible provider behind `PRAGYA_LLM_PROVIDER=openai_compat` / `PRAGYA_EMBEDDING_PROVIDER=openai_compat` (default off), and neutral `"The AI model service is currently unavailable. Please retry shortly."` error message (removed `"Start Ollama"`).
+  - Updated `frontend/src/pages/AskPragya.jsx` with phased progress states (`Retrieving relevant passages…`, `Generating & verifying claims…`, `Translating verified claims…`) and `Cached` / `Pre-verified example` badges.
+  - Added `tools/build_demo_answers.py` (runs real pipeline, labels every entry `"Pre-verified example"`) and `tests/test_stage8_speed_and_providers.py`.
+- **Measured on `gen_4` (100% CPU laptop, `ollama ps` confirmed both `qwen3-embedding:0.6b` 812 MB and `qwen3:4b` 2.6 GB resident simultaneously):**
+  - Warm EN (3 queries): `38.96s–41.13s` (all `SUPPORTED`, 0 timeouts; note CPU-bound on local i5-1334U, Pass 1/Pass 2 `num_ctx` unified to `2048` after run to eliminate context reloads).
+  - HI/TA Pass 1 + Pass 2: `Q4_HI 99.2s` (`SUPPORTED`, `p2_status=ok`), `Q5_HI 130.2s` (`PARTIALLY_SUPPORTED`, `p2_status=unavailable` timeout at 60s), `Q6_TA 119.0s` (`PARTIALLY_SUPPORTED`, `p2_status=ok`), `Q7_TA 0.89s` (`NO_RELEVANT_EVIDENCE`).
+  - Unanswerable EN (`Q8_UNANS`): `0.18s` (`NO_RELEVANT_EVIDENCE`).
+  - Repeated cached query (`Q9_REPEAT`): **`0.025s` (25 ms, `cached: true`, `SUPPORTED`, 2 claims)**.
+- **Verification:** `pytest`: `76 passed, 0 failed`; `cd frontend; npm run build`: succeeded (`656ms`).
