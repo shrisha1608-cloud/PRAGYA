@@ -357,10 +357,11 @@ export default function AskPragya() {
                 <div className="evidence-quote-box" key={idx}>
                   <blockquote>“{ev.quote || ev.finding || ev.text}”</blockquote>
                   <div className="evidence-quote-meta" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                    <span>
-                      {t('ask.sourceMeta', { source: ev.source, page: ev.page ?? '—', chunk: ev.chunk_id ?? '—' })}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                      {t('ask.sourceMeta', { source: ev.title || ev.source, page: ev.page ?? '—', chunk: ev.chunk_id ?? '—' })}
                       {ev.sid ? ` · ${ev.sid}` : ''}
                       {ev.section ? ` · ${ev.section}` : ''}
+                      {ev.doc_type === 'demo' && <StatusBadge status="DEMO" label="Demo document" tone="warning" />}
                     </span>
                     {ev.source && ev.page && (
                       <button

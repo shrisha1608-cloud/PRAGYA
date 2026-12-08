@@ -60,6 +60,7 @@ from backend.config import (
     configure_logging,
     validate_startup_config,
 )
+from backend.document_registry import get_document_meta, is_demo_document, should_include_demo_docs
 from backend.metrics_store import (
     get_live_metrics,
     get_offline_eval_report,
@@ -250,6 +251,11 @@ def _metadata_documents() -> list[dict]:
     for document in documents.values():
         document["pages"] = len(document["pages"])
         document["sections"] = len(document["sections"])
+        reg = get_document_meta(document["id"])
+        document["title"] = reg["title"]
+        document["doc_type"] = reg["doc_type"]
+        document["publisher"] = reg["publisher"]
+        document["official_url"] = reg["official_url"]
     return list(documents.values())
 
 

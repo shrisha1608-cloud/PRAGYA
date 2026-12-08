@@ -33,6 +33,7 @@ from backend.config import (
     LLM_JSON_RETRIES,
     TRANSLATE_TIMEOUT_SECONDS,
 )
+from backend.document_registry import get_document_meta, is_demo_document, should_include_demo_docs
 from llm.qwen import UpstreamLLMError, generate_response
 from rag.evidence_validator import (
     _PARTIAL_QUANTIFIERS,
@@ -217,10 +218,14 @@ def _resolve_cited_sentences(
 
 def _build_unverified_context_items(selected_sentences: List[Dict]) -> List[Dict]:
     """Label retrieved context explicitly as NOT cited by the model and NOT verified."""
-    return [
-        {
+    items = []
+    for s in selected_sentences:
+        reg = get_document_meta(s["source"])
+        items.append({
             "sid": s["sid"],
             "source": s["source"],
+            "title": reg["title"],
+            "doc_type": reg["doc_type"],
             "page": s["page"],
             "section": s.get("section", ""),
             "chunk_id": s["chunk_id"],
@@ -229,9 +234,8 @@ def _build_unverified_context_items(selected_sentences: List[Dict]) -> List[Dict
             "text": s["text"],
             "verified": False,
             "label": "retrieved context, not cited by the model",
-        }
-        for s in selected_sentences
-    ]
+        })
+    return items
 
 
 def _build_cross_document_analysis(
@@ -365,6 +369,18 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
             is_code_mixed=is_code_mixed,
             response_language=response_lang,
         )
+
+    # Stage 5: Filter demo chunks after retrieval, before sentence packaging when disabled
+    if not should_include_demo_docs():
+        results = [r for r in results if not is_demo_document(r.get("source", ""))]
+        if not results:
+            return _abstention_response(
+                "NO_RELEVANT_EVIDENCE",
+                diag,
+                detected_language=detected_lang,
+                is_code_mixed=is_code_mixed,
+                response_language=response_lang,
+            )
 
     retrieved_sources = [
         {
@@ -576,9 +592,12 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
             displayed_claims.append(claim_record)
             for s in cited_sents:
                 if s["sid"] not in verified_evidence_by_sid:
+                    reg = get_document_meta(s["source"])
                     verified_evidence_by_sid[s["sid"]] = {
                         "sid": s["sid"],
                         "source": s["source"],
+                        "title": reg["title"],
+                        "doc_type": reg["doc_type"],
                         "page": s["page"],
                         "section": s.get("section", ""),
                         "chunk_id": s["chunk_id"],
