@@ -60,8 +60,9 @@ def _get_csv(name: str, default: list[str]) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-# Paths
-DATA_DIR = PROJECT_ROOT / "data"
+# Paths (all mutable state lives under PRAGYA_DATA_DIR)
+DATA_DIR = Path(os.getenv("PRAGYA_DATA_DIR", str(PROJECT_ROOT / "data")))
+SEED_DIR = Path(os.getenv("PRAGYA_SEED_DIR").strip()) if os.getenv("PRAGYA_SEED_DIR", "").strip() else None
 UPLOAD_DIR = DATA_DIR / "pdfs"
 INDEX_DIR = DATA_DIR / "index"
 STATE_DIR = DATA_DIR / "state"

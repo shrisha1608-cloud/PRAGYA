@@ -91,3 +91,14 @@
   - Unanswerable EN (`Q8_UNANS`): `0.18s` (`NO_RELEVANT_EVIDENCE`).
   - Repeated cached query (`Q9_REPEAT`): **`0.025s` (25 ms, `cached: true`, `SUPPORTED`, 2 claims)**.
 - **Verification:** `pytest`: `76 passed, 0 failed`; `cd frontend; npm run build`: succeeded (`656ms`).
+
+### Stage 9 — Deployment Preparation (on branch `deploy-prep`)
+- **Status:** DONE (deployment-ready; NOT deployed, no cloud accounts created)
+- **Summary:**
+  - `PRAGYA_DATA_DIR` governs all mutable state (`users.json`, `revoked_tokens.json`, `upload_status.json`, `runtime_metrics.json`, `pdfs/`, `index/`) in `backend/config.py` and `rag/pdf_vector_store.py`.
+  - Added `backend/seed_bootstrap.py` copying the read-only active generation (`gen_4`) and baseline state from `PRAGYA_SEED_DIR` into an empty `PRAGYA_DATA_DIR` on first boot with per-file SHA-256 verification.
+  - Updated `Dockerfile` (read-only `/app/seed_data`, `PRAGYA_DATA_DIR=/var/data/pragya`, `--workers 1`, `USER pragya`, `HEALTHCHECK`) and `render.yaml` (5 GB persistent disk mount, exact env var names, single-worker hard constraint documented).
+  - Kept session cookies at `SameSite=Lax` (no `SameSite=None`).
+  - Updated `frontend/vite.config.js` to abort production builds if `VITE_API_BASE_URL` is missing or points to `localhost`/`127.0.0.1`, and `frontend/src/services/api.js` timeouts (`135s` ask, `70s` translate) > backend timeouts (`120s`, `60s`) with neutral error wording.
+  - Added `tools/check_embedding_compat.py` (live 50-chunk check on `gen_4`: `min_cosine = 1.0`, `mean_cosine = 1.0`, `dim = 1024`, `passed = true`), `docs/DEPLOY.md`, and `tests/test_stage9_deploy_prep.py`.
+- **Verification:** `pytest`: `80 passed, 0 failed`; frontend build aborts cleanly when `VITE_API_BASE_URL` is unset and succeeds (`635ms`) with an HTTPS origin.

@@ -45,6 +45,7 @@ from backend.auth import (
 from backend.config import (
     ALLOW_REGISTRATION,
     CORS_ORIGINS,
+    DATA_DIR,
     EMBEDDING_MODEL,
     ENVIRONMENT,
     INDEX_DIR,
@@ -55,12 +56,14 @@ from backend.config import (
     QWEN_MODEL,
     RATE_LIMIT_REQUESTS,
     RATE_LIMIT_WINDOW_SECONDS,
+    SEED_DIR,
     TRUSTED_PROXY_HOPS,
     UPLOAD_DIR,
     configure_logging,
     validate_startup_config,
 )
 from backend.document_registry import get_document_meta, is_demo_document, should_include_demo_docs
+from backend.seed_bootstrap import ensure_seeded_data_dir
 from backend.metrics_store import (
     get_live_metrics,
     get_offline_eval_report,
@@ -93,6 +96,8 @@ logger = configure_logging()
 async def lifespan(_app: FastAPI):
     for warning in validate_startup_config():
         logger.warning(warning)
+    if SEED_DIR is not None:
+        ensure_seeded_data_dir(seed_dir=SEED_DIR, data_dir=DATA_DIR)
     bootstrap_users_from_env()
     try:
         from rag.embedding_model import load_model

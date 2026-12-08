@@ -1,8 +1,8 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000').replace(/\/$/, '')
 
 const DEFAULT_TIMEOUT_MS = 30000
-const LONG_TIMEOUT_MS = 125000
-const TRANSLATE_TIMEOUT_MS = 65000
+const LONG_TIMEOUT_MS = 135000
+const TRANSLATE_TIMEOUT_MS = 70000
 
 let authToken = null
 let onUnauthorizedHandler = null
@@ -89,12 +89,12 @@ async function request(path, options = {}) {
   } catch (err) {
     if (err instanceof ApiError) throw err
     if (err?.name === 'AbortError') {
-      throw new ApiError('The request timed out. Please verify that the local backend and Ollama service are responsive.', {
+      throw new ApiError('The request timed out. The PRAGYA API or model service did not respond in time.', {
         status: 408,
         code: 'TIMEOUT',
       })
     }
-    throw new ApiError('Unable to reach the local PRAGYA backend service. Check that the API server is running.', {
+    throw new ApiError('Unable to reach the PRAGYA API service. Please check your connection and retry.', {
       status: 0,
       code: 'NETWORK_ERROR',
     })

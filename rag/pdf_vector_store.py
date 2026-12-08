@@ -26,7 +26,11 @@ from pathlib import Path
 import faiss
 import numpy as np
 
-from backend.config import ALLOW_REINDEX as _CFG_ALLOW_REINDEX
+from backend.config import (
+    ALLOW_REINDEX as _CFG_ALLOW_REINDEX,
+    INDEX_DIR as _CFG_INDEX_DIR,
+    UPLOAD_DIR as _CFG_UPLOAD_DIR,
+)
 from rag.embedding_model import (
     BATCH_SIZE,
     EMBEDDING_MODEL,
@@ -45,8 +49,8 @@ logger = logging.getLogger("pragya.vector_store")
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-PDF_DIR = PROJECT_ROOT / "data" / "pdfs"
-INDEX_DIR = PROJECT_ROOT / "data" / "index"
+PDF_DIR = _CFG_UPLOAD_DIR
+INDEX_DIR = _CFG_INDEX_DIR
 
 INDEX_PATH = INDEX_DIR / "pragya_pdf.faiss"
 METADATA_PATH = INDEX_DIR / "metadata_pdf.json"
