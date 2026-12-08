@@ -450,6 +450,47 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
     )
     packaged_by_sid = {s["sid"]: s for s in selected_sentences}
 
+    # Stage 11: Abstain cleanly if retrieved sentences are heading-only / too short (no substantive prose)
+    has_substantive = any(s.get("substantive", True) for s in selected_sentences)
+    if selected_sentences and not has_substantive:
+        text_quality = {**text_quality, "non_substantive_only": True}
+        context_items = _build_unverified_context_items(selected_sentences)
+        ev_by_doc, cross_doc = _build_cross_document_analysis(context_items, [])
+        return {
+            "answer_id": None,
+            "cached": False,
+            "abstained": True,
+            "retrieval_status": "OK",
+            "detected_language": detected_lang,
+            "response_language": response_lang,
+            "is_code_mixed": is_code_mixed,
+            "answer_text": "",
+            "displayed_claims": [],
+            "withheld_claims": [],
+            "claims": [],
+            "evidence": context_items,
+            "evidence_by_document": ev_by_doc,
+            "cross_document_analysis": cross_doc,
+            "overall_status": "ABSTAINED_NO_VERIFIED_CLAIMS",
+            "confidence": "LOW",
+            "retrieved_sources": retrieved_sources,
+            "text_quality": text_quality,
+            "verification_summary": {
+                "claims_total": 0,
+                "supported": 0,
+                "partial": 0,
+                "withheld": 0,
+                "citations_rejected": 0,
+                "excluded_garbled_sentences": text_quality["excluded_sentences"],
+            },
+            "verification": {
+                "rejected_citations": 0,
+                "max_semantic_score": diag.get("max_semantic_score"),
+                "filtered_out_count": diag.get("filtered_out_count", 0),
+            },
+            **_empty_legacy_fields(),
+        }
+
     if not selected_sentences:
         return {
             "answer_id": None,
@@ -491,14 +532,22 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
             **_empty_legacy_fields(),
         }
 
-    # 3. Pass 1 compact prompt (evidence language, max 3 claims, sentence-ID citations)
-    sent_block = "\n".join(f"[{s['sid']}] {s['text']}" for s in selected_sentences)
+    # 3. Pass 1 compact prompt (opaque sequential labels [S1], [S2]... prevent off-by-one sid errors)
+    label_to_sent: Dict[str, Dict] = {}
+    prompt_lines: List[str] = []
+    for idx_s, s in enumerate(selected_sentences, start=1):
+        lbl = f"S{idx_s}"
+        label_to_sent[lbl] = s
+        prompt_lines.append(f"[{lbl}] {s['text']}")
+    sent_block = "\n".join(prompt_lines)
+    lookup_by_sid: Dict[str, Dict] = {**packaged_by_sid, **label_to_sent}
+
     prompt = (
         "Answer the query using ONLY the numbered sentences below.\n"
-        'Return JSON: {"claims":[{"sid":"c0.s0","claim":"..."}]}\n'
+        'Return JSON: {"claims":[{"sid":"S1","claim":"..."}]}\n'
         "Rules:\n"
         "- Up to 3 concise factual claims in English.\n"
-        "- Each claim must cite one exact sid from SENTENCES (or two consecutive sids like \"c0.s0,c0.s1\").\n"
+        '- Each claim must cite one exact label from SENTENCES (e.g. "S1") or two consecutive labels from the same passage (e.g. "S1,S2").\n'
         "- Use ONLY facts stated in the cited sentence. Do not invent numbers, dates, or outside facts.\n"
         "- Return ONLY valid JSON. No markdown, no <think>.\n\n"
         f"QUERY:\n{cleaned_query}\n\n"
@@ -590,7 +639,7 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
             continue
 
         sids = _parse_claim_sids(item)
-        cited_sents = _resolve_cited_sentences(sids, packaged_by_sid)
+        cited_sents = _resolve_cited_sentences(sids, lookup_by_sid)
         if not cited_sents:
             citations_rejected += 1
             continue
@@ -598,6 +647,27 @@ def analyze(query: str, language: str = "en", *, user_id: Optional[str] = None) 
         combined_quote = " ".join(s["text"] for s in cited_sents)
         primary = cited_sents[0]
         sid_label = ",".join(s["sid"] for s in cited_sents)
+
+        # Stage 11: Heading-only or very-short sentence(s) cannot be the sole evidence for a claim
+        if not any(s.get("substantive", True) for s in cited_sents):
+            claim_record = {
+                "sid": sid_label,
+                "claim": claim_text,
+                "status": "UNSUPPORTED",
+                "strength": "NONE",
+                "reason": "Cited evidence is only a heading or too short to support a factual claim.",
+                "label": "",
+                "source": primary["source"],
+                "page": primary["page"],
+                "chunk_id": primary["chunk_id"],
+                "sources": [primary["source"]] if primary["source"] else [],
+                "quote": combined_quote,
+                "supporting_span": combined_quote,
+                "verified_by": "server_validator",
+            }
+            all_validated_claims.append(claim_record)
+            withheld_claims.append(claim_record)
+            continue
 
         # Validate strictly against its own cited sentence(s) only (lexical: <1ms on CPU)
         cited_doc_items = [
@@ -878,6 +948,9 @@ def translate_verified_claims(
     any_ok = False
     for idx, c in enumerate(claims):
         tr_text = str(translations[idx]).strip() if idx < len(translations) else ""
+        # Strip echoed prompt list numbering ("1. ", "2) ") only if the source claim does not start with digits
+        if tr_text and not re.match(r"^\s*\d+[.)]\s+", c["claim"]):
+            tr_text = re.sub(r"^\s*\d+[.)]\s+", "", tr_text).strip()
         ok, _reason = _verify_translation_integrity(c["claim"], tr_text)
         if ok:
             any_ok = True

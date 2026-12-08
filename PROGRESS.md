@@ -113,3 +113,16 @@
   - `python eval/faithfulness/run_faithfulness_eval.py`: **`44/50` (`0.88`), Macro-F1 `0.8562`, `0/40` false-support**
   - `cd frontend; $env:VITE_API_BASE_URL='https://api.pragya.example.gov.in'; npm run build`: **Succeeded (`510ms`)**
   - `gen_3` SHA-256 verified 100% UNCHANGED (`F8DD7D88...48356B` / `72F21259...3A24D3`); `gen_4` active (`A67536FA...2D720` / `E8D773FC...0EE4D`).
+
+### Stage 11 — Post-Audit Quality Fixes & Portfolio Polish (on branch `deploy-prep`)
+- **Status:** DONE (not merged to `main`)
+- **Summary:**
+  - **1. Over-abstention (`2_MultiEvidence_EN`):** Captured prompt + raw model output (`task-1282`). Root cause: non-zero-based packaged sids (`[c209.s1]`, `[c209.s2]`, `[c209.s3]`) caused `qwen3:4b` to emit off-by-one `c209.s0`/`c209.s1`/`c209.s2` (1 rejected + 2 mismatched). Switched Pass 1 prompt to opaque sequential labels (`[S1]`, `[S2]`...) mapped server-side back to internal `c<chunk_id>.s<n>` (0 change to validator; dev faithfulness unchanged at `44/50`, `0/40` false-support). Also documented a separate validator quirk where multi-number verbatim sentences trigger clause-number-binding `CONTRADICTED` (left untouched to preserve `0/40` false-support).
+  - **2. Telugu/Tamil heading chunk & Pass 2 (`task-1309`, `task-1316`):** Telugu retrieved only NITI p.39 `cid=42` (`"SCHOOL EDUCATION IN INDIA: A TEMPORAL ANALYSIS"`, 46 chars); Pass 1 echoed it with a typo (`"INDA"` / `"IND ANDIA"`), and Pass 2 failed on **`number_mismatch`** because `qwen3:4b` echoed the prompt's `"1. "` list prefix inside the JSON string. Added `is_heading_or_short()` in `rag/text_quality.py`, abstention when no substantive prose exists, withholding of claims citing only heading/short sentences, and safe stripping of echoed leading list markers (`^\s*\d+[.)]\s+`) in `translate_verified_claims()` (only when source claim does not start with digits).
+  - **3. Portfolio polish:** Added MIT `LICENSE`, Mermaid architecture diagram + Screenshots/License sections in `README.md`, and `screenshots/README.md` capture guide.
+  - **4. Demo recorder:** Added `tools/record_demo_answers.py` to precompute up to 10 owner-supplied questions through the real verification pipeline into `"Pre-verified example"` cached answers.
+- **Verification:**
+  - `python -m pytest -p no:cacheprovider -q`: **`103 passed, 0 failed`**
+  - `python eval/faithfulness/run_faithfulness_eval.py`: **`44/50` (`0.88`), Macro-F1 `0.8562`, `0/40` false-support**
+  - Temp-copy retrieval eval (`gen_4`, `save_report=False`): `Recall@1 0.8387`, `Recall@3 0.9032`, `Recall@5 0.9355`, `MRR 0.8774`, `doc_accuracy 1.0`, `page_accuracy 0.9355`, `abstention_accuracy 1.0`.
+  - `gen_3` & `gen_4` SHA-256 verified 100% unchanged.

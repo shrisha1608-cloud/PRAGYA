@@ -81,7 +81,8 @@ def test_demo_chunks_filtered_after_retrieval_before_packaging(monkeypatch):
         res = engine.analyze("What dataset provides the primary statistical base?")
 
     assert "94% school attendance" not in captured_prompt["text"]
-    assert "c40.s0" in captured_prompt["text"]
+    assert "[S1] UDISE+ provides the primary statistical base" in captured_prompt["text"]
     assert res["abstained"] is False
+    assert res["evidence"][0]["sid"] == "c40.s0"
     assert res["evidence"][0]["doc_type"] == "official"
     assert "School Education System in India" in res["evidence"][0]["title"]

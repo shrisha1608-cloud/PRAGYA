@@ -9,6 +9,7 @@ Never modifies the FAISS index or stored metadata.
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Dict, List, Set, Tuple
 
 from rag.evidence_validator import tokenize
@@ -56,6 +57,48 @@ def garble_ratio(text: str) -> float:
 def is_garbled_sentence(sentence: str) -> bool:
     """Exclude any sentence containing control characters or garble_ratio >= 0.10."""
     return has_control_chars(sentence) or garble_ratio(sentence) >= 0.10
+
+
+_CAPTION_RE = re.compile(
+    r"^(?:figure|fig\.?|table|chart|map|box|annexure|appendix|chapter|section|part)\s*[\dIVXLC]+(?:\.[\dA-Za-z]+)?\s*[:\-–—.]?",
+    re.IGNORECASE,
+)
+
+
+def is_heading_or_short(text: str) -> bool:
+    """
+    Return True if a sentence is heading-only, a bare figure/table caption, or
+    too short to serve as sole factual evidence for a claim.
+    """
+    if not text or not text.strip():
+        return True
+    s = re.sub(r"\s+", " ", text).strip()
+    words = [w for w in re.split(r"\s+", s) if w]
+    alpha_words = [w for w in words if any(unicodedata.category(ch).startswith("L") for ch in w)]
+
+    # Very short fragments (< 4 alphabetic words or < 25 chars without a digit/number)
+    has_digit = any(ch.isdigit() for ch in s)
+    if len(alpha_words) < 4:
+        return True
+    if len(s) < 25 and not has_digit:
+        return True
+
+    # ALL-CAPS titles/headings (e.g. "SCHOOL EDUCATION IN INDIA: A TEMPORAL ANALYSIS")
+    latin_letters = [ch for ch in s if "A" <= ch <= "Z" or "a" <= ch <= "z"]
+    if latin_letters and sum(1 for ch in latin_letters if "A" <= ch <= "Z") / len(latin_letters) >= 0.85:
+        return True
+
+    # Bare figure/table/chapter captions without substantive body text
+    if _CAPTION_RE.match(s) and len(words) <= 10:
+        return True
+
+    # Short Title-Case heading with no terminal sentence punctuation and no digits
+    if not s.endswith((".", "?", "!", "।", "॥")) and not has_digit and len(words) <= 10:
+        cap_words = sum(1 for w in alpha_words if w[0].isupper())
+        if alpha_words and cap_words / len(alpha_words) >= 0.70:
+            return True
+
+    return False
 
 
 def is_garbled_chunk(text: str) -> bool:
@@ -157,6 +200,7 @@ def package_sentences(
                 "page": page,
                 "section": section,
                 "text": s_text,
+                "substantive": not is_heading_or_short(s_text),
             }
             clean_sents.append(entry)
             all_clean_by_sid[sid] = entry

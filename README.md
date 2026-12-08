@@ -6,6 +6,18 @@
 
 ## 1. Architecture Overview
 
+```mermaid
+flowchart LR
+    UI["React + Vite Frontend\n(EN / HI / TA / TE)"] -->|HTTPS + HttpOnly Cookie| API["FastAPI Backend\n(Auth, RBAC, Rate Limit, Seed)"]
+    API --> RET["Hybrid Retriever\n(FAISS IndexFlatIP + Lexical)"]
+    RET --> IDX["Atomic FAISS Generations\n(gen_4: 848x1024-d, gen_3 rollback)"]
+    API --> ENG["Claim-First Engine\n(Pass 1 Opaque Labels + Pass 2 MT)"]
+    ENG --> TQ["Text-Quality Guard\n(Garble + Heading/Short Filter)"]
+    ENG --> VAL["Server Evidence Validator\n(4-State: SUPPORTED / PARTIAL / CONTRADICTED / UNSUPPORTED)"]
+    ENG --> LLM["Model Service\n(Ollama qwen3:4b + qwen3-embedding:0.6b)"]
+    RET --> LLM
+```
+
 - **Frontend (`frontend/`):** React + Vite institutional web interface (`EN / HI / TA / TE`), clickable Source Page Inspector Modal (`GET /documents/{source}/page/{page}`), phased request progress indicators, explicit `"Machine translation of the verified English claim"` banners, and `"Demo document"` / `"Cached"` badges.
 - **Backend (`backend/main.py`):** FastAPI service with `scrypt` password hashing, HS256 JWT `HttpOnly; SameSite=Lax` cookies, persisted token revocation (`revoked_tokens.json`), proxy-aware rate limiting (`PRAGYA_TRUSTED_PROXY_HOPS`), hardened PDF uploads (size, magic header, encryption rejection, `<=1000` page cap), and `PRAGYA_DATA_DIR` + SHA-256 first-boot seed support (`backend/seed_bootstrap.py`).
 - **Retrieval & Indexing (`rag/`):**
@@ -75,3 +87,16 @@ npm run dev
 ```
 
 For production deployment instructions, environment variable names, persistent disk setup, and rollback procedures, see [docs/DEPLOY.md](docs/DEPLOY.md).
+
+---
+
+## 5. Screenshots & Demo Recording
+
+- **Screenshots:** See [screenshots/README.md](screenshots/README.md) for local capture instructions and recommended views.
+- **Pre-Verified Demo Cache:** Run `python tools/record_demo_answers.py --questions-file <your_questions.json>` to precompute up to 10 owner-supplied questions through the real verification pipeline into `data/state/demo_answers.json`, labeled `"Pre-verified example"`.
+
+---
+
+## 6. License
+
+Released under the [MIT License](LICENSE).
