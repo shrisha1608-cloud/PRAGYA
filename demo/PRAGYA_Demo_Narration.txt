@@ -1,0 +1,27 @@
+# PRAGYA — Portfolio Demo Narration Script
+# Target duration: ~2 minutes 45 seconds (155–175 seconds)
+# Recording order matches the live browser walkthrough on http://127.0.0.1:5173
+
+[0:00–0:15] Scene 1 — Introduction & Problem Statement (Home Page: /)
+Welcome to PRAGYA, an offline-first, evidence-grounded document intelligence prototype for Indian government reports. Finding reliable facts in dense policy PDFs is difficult, and standard LLMs often hallucinate statistics or misattribute page citations.
+
+[0:15–0:35] Scene 2 — Landing Page & Workspace Dashboard (/ -> /workspace)
+PRAGYA solves this with a claim-first, multilingual RAG pipeline running locally on FastAPI, FAISS, and Ollama. On the workspace dashboard, our active Generation 4 index is ready with 848 vectors across three documents and 342 pages, with multi-user session isolation.
+
+[0:35–1:10] Scene 3 — Asking PRAGYA a Real Policy Question (/workspace/ask)
+Let us ask a live question: "When was the NTA High-Level Committee of Experts report submitted to the Ministry of Education?" PRAGYA embeds the query with qwen3-embedding, runs hybrid semantic and lexical search, and prompts qwen3:4b to propose concise claims citing opaque sentence labels. Because inference runs locally on CPU without a GPU, warm English generation takes 20 to 40 seconds, while cached repeats return in 35 milliseconds.
+
+[1:10–1:35] Scene 4 — Verified Claims, Withholding & Source Page Inspector (/workspace/ask + Modal)
+Every claim is verified server-side against only its cited sentence. Here, the response is marked Partially Supported: the October 2024 submission claim is verified as Supported, while a second unverified claim is safely withheld. Clicking Inspect Source Page opens Chunk zero on Page 1, recovered from shifted-font PDF encoding by our dictionary-gated plus-29 decoder.
+
+[1:35–1:55] Scene 5 — Standalone Claim Validation (/workspace/claims)
+In Claim Validation, users test statements directly against the corpus. Submitting "The NTA High-Level Committee of Experts report was submitted in October 2024" returns Supported with medium evidence strength and ranked source excerpts. Contradicted or unsupported statements are flagged, and PRAGYA abstains when evidence is insufficient.
+
+[1:55–2:15] Scene 6 — Evidence Library & Indexed Documents (/workspace/evidence)
+The Evidence Library lists all three indexed documents: the NTA High-Level Committee Report with 375 chunks, the NITI Aayog School Education Report with 468 chunks, and a 5-chunk synthetic demo brief explicitly labelled as a demo document and excluded by default in production.
+
+[2:15–2:35] Scene 7 — Insights & Operational Telemetry (/workspace/insights)
+The Insights page separates live operational telemetry — queries, abstention rate, verified versus rejected citations, and validation outcomes — from the offline retrieval benchmark. Note that the offline panel reflects the unmodified Generation 3 report, while live queries run on Generation 4 with zero garbled NTA chunks.
+
+[2:35–2:55] Scene 8 — Technical Architecture & Honest Limitations (/workspace)
+PRAGYA pairs React and Vite with FastAPI, PyMuPDF, atomic FAISS generations with rollback, and local Ollama. As a local student prototype, it has clear limitations: only three documents are indexed, Tamil and Telugu retrieval need improvement, the validator is rule-based, and cloud GPU deployment remains future work. Thank you for watching.
