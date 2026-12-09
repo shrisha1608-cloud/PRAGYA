@@ -13,4 +13,4 @@ Open http://127.0.0.1:5173
 
 ## Backend
 
-Set `VITE_API_BASE_URL` in `.env` to the FastAPI base URL. The Ask PRAGYA page uses `/ask` when the API is available and falls back to demo evidence when the API is unavailable.
+Set `VITE_API_BASE_URL` in `.env` to the FastAPI base URL. The Ask PRAGYA page calls `/ask` and displays an explicit error state when the API is unavailable (it does not silently fall back to canned demo evidence).

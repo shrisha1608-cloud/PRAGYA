@@ -131,3 +131,116 @@ def test_percentage_claim_not_contradicted_by_year_in_other_chunk():
     ]
     res = validate_claim("The district recorded 94% school attendance during the current academic year.", chunks)
     assert res["status"] == "SUPPORTED"
+
+
+# ---------------------------------------------------------------------------
+# Stage 2 Unit Tests (2a-2f): General Positive & Negative Cases
+# ---------------------------------------------------------------------------
+
+def test_2a_relevance_floor_off_topic_different_year_is_unsupported():
+    ev = "Municipal water pipelines were repaired across three wards in 2018."
+    claim_off_topic = "Coastal fishing fleets expanded by 15% in 2023."
+    claim_on_topic = "Municipal water pipelines were repaired across three wards in 2023."
+
+    assert validate_evidence(claim_off_topic, ev)["status"] == "UNSUPPORTED"
+    assert validate_evidence(claim_on_topic, ev)["status"] == "CONTRADICTED"
+
+
+def test_2b_clause_level_number_binding():
+    ev = "Solar output reached 45% in 2019, and fell to 38% in 2022."
+    swapped_claim = "Solar output reached 45% in 2022."
+    bound_claim = "Solar output reached 45% in 2019."
+
+    assert validate_evidence(swapped_claim, ev)["status"] == "CONTRADICTED"
+    assert validate_evidence(bound_claim, ev)["status"] == "SUPPORTED"
+
+
+def test_2c_quantifier_scope_escalation_en_and_hi():
+    ev_en = "Some public clinics (30%) operate overnight emergency wards."
+    escalated_en = "All public clinics operate overnight emergency wards."
+    faithful_en = "Some public clinics operate overnight emergency wards."
+
+    assert validate_evidence(escalated_en, ev_en)["status"] != "SUPPORTED"
+    assert validate_evidence(escalated_en, ev_en)["status"] == "CONTRADICTED"
+    assert validate_evidence(faithful_en, ev_en)["status"] == "SUPPORTED"
+
+    ev_hi = "कुछ प्राथमिक विद्यालयों में पुस्तकालय उपलब्ध हैं।"
+    escalated_hi = "सभी प्राथमिक विद्यालयों में पुस्तकालय उपलब्ध हैं।"
+    assert validate_evidence(escalated_hi, ev_hi)["status"] != "SUPPORTED"
+
+
+def test_2d_embeddings_upgrade_only_to_partially_supported():
+    import numpy as np
+
+    chunks = [{"source": "c.pdf", "page": 1, "chunk_id": 0, "text": "Village transit delays cause tardiness."}]
+    high_sim_embed = lambda texts: np.asarray([[1.0, 0.0] for _ in texts], dtype="float32")
+    low_sim_embed = lambda texts: np.asarray(
+        [[1.0, 0.0] if i == 0 else [0.0, 1.0] for i, _ in enumerate(texts)], dtype="float32"
+    )
+
+    res_high = validate_claim(
+        "Unreliable buses make pupils late.",
+        chunks,
+        use_embeddings=True,
+        embed_fn=high_sim_embed,
+    )
+    assert res_high["status"] == "PARTIALLY_SUPPORTED"
+    assert res_high["status"] != "SUPPORTED"
+
+    res_low = validate_claim(
+        "Unreliable buses make pupils late.",
+        chunks,
+        use_embeddings=True,
+        embed_fn=low_sim_embed,
+    )
+    assert res_low["status"] == "UNSUPPORTED"
+
+
+def test_2e_tamil_and_telugu_agglutinative_negation():
+    ev_ta = "கிராம மருத்துவமனைகள் இரவில் திறக்கின்றன."
+    neg_ta = "கிராம மருத்துவமனைகள் இரவில் திறப்பதில்லை."
+    assert validate_evidence(neg_ta, ev_ta)["status"] in {"CONTRADICTED", "PARTIALLY_SUPPORTED"}
+    assert validate_evidence(neg_ta, ev_ta)["status"] != "SUPPORTED"
+    assert validate_evidence(ev_ta, ev_ta)["status"] == "SUPPORTED"
+
+    ev_te = "గ్రామ ఆసుపత్రులు రాత్రిపూట తెరుచుకుంటాయి."
+    neg_te = "గ్రామ ఆసుపత్రులు రాత్రిపూట తెరవడంలేదు."
+    assert validate_evidence(neg_te, ev_te)["status"] in {"CONTRADICTED", "PARTIALLY_SUPPORTED"}
+    assert validate_evidence(neg_te, ev_te)["status"] != "SUPPORTED"
+    assert validate_evidence(ev_te, ev_te)["status"] == "SUPPORTED"
+
+
+def test_2f_llm_entailment_parses_think_and_fences(monkeypatch):
+    from rag import evidence_validator as ev_mod
+
+    fenced = (
+        "<think>checking span</think>\n```json\n"
+        '{"verdict": "SUPPORTED", "supporting_span": "public clinics operate overnight", "reason": "direct"}\n'
+        "```"
+    )
+    monkeypatch.setattr("llm.qwen.generate_response", lambda *_a, **_k: fenced)
+    ok = ev_mod._llm_entailment_check(
+        "Public clinics operate overnight.",
+        "Several public clinics operate overnight emergency wards.",
+    )
+    assert ok is not None and ok["verdict"] == "SUPPORTED"
+
+    bad = (
+        '{"verdict": "SUPPORTED", "supporting_span": "nonexistent fabricated quote", "reason": "guess"}'
+    )
+    monkeypatch.setattr("llm.qwen.generate_response", lambda *_a, **_k: bad)
+    assert ev_mod._llm_entailment_check("Public clinics operate overnight.", "Several public clinics operate overnight.") is None
+
+
+def test_26e_spelled_out_english_numbers():
+    ev = "Each regional depot is supervised by three transport inspectors."
+    claim_match_word = "Each regional depot is supervised by three transport inspectors."
+    claim_match_digit = "Each regional depot is supervised by 3 transport inspectors."
+    claim_conflict = "Each regional depot is supervised by seven transport inspectors."
+    claim_compound = "Each regional depot is supervised by twenty-four transport inspectors."
+    ev_compound = "Each regional depot is supervised by 24 transport inspectors."
+
+    assert validate_evidence(claim_match_word, ev)["status"] == "SUPPORTED"
+    assert validate_evidence(claim_match_digit, ev)["status"] == "SUPPORTED"
+    assert validate_evidence(claim_conflict, ev)["status"] == "CONTRADICTED"
+    assert validate_evidence(claim_compound, ev_compound)["status"] == "SUPPORTED"

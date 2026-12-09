@@ -208,26 +208,12 @@ def test_full_rag_workflow_and_upstream_error_handling(api_client, monkeypatch):
     chunk_id = search["results"][0]["chunk_id"]
     page = search["results"][0]["page"]
 
-    # Mock LLM for /ask
+    # Mock LLM for /ask (Stage 3 claim-first sentence-ID schema)
     llm_reply = {
-        "potential_issue": "Irregular rural bus services delay school commute.",
-        "evidence": [
-            {
-                "source": "rural_transport.pdf",
-                "page": page,
-                "chunk_id": chunk_id,
-                "quote": "Irregular rural bus services cause students to arrive late to school",
-                "finding": "Irregular rural bus services cause students to arrive late to school.",
-            }
-        ],
-        "connection": "Irregular bus services delay student arrivals despite 94% attendance.",
-        "historical_signal": "NONE",
-        "potential_policy_gap": "Inference: Attendance metrics may mask punctuality barriers.",
         "claims": [
-            {"claim": "Irregular rural bus services cause students to arrive late to school."},
-            {"claim": "The district recorded 94% school attendance in 2019."},
+            {"sid": f"c{chunk_id}.s0", "claim": "Irregular rural bus services cause students to arrive late to school."},
+            {"sid": f"c{chunk_id}.s1", "claim": "The district recorded 94% school attendance in 2019."},
         ],
-        "what_to_investigate_next": "Audit bus punctuality logs.",
     }
     monkeypatch.setattr(engine, "generate_response", lambda *_a, **_k: json.dumps(llm_reply))
 
@@ -237,6 +223,8 @@ def test_full_rag_workflow_and_upstream_error_handling(api_client, monkeypatch):
     assert body["abstained"] is False
     assert body["status"] == "SUPPORTED"
     assert body["evidence"][0]["verified"] is True
+    assert body["answer_id"] is not None
+    assert body["result"]["connection"] == ""
 
     # Irrelevant query abstains cleanly
     irrelevant_ask = api_client.post("/ask", headers=admin_headers, json={"question": "Quantum physics equations"})
@@ -258,11 +246,15 @@ def test_full_rag_workflow_and_upstream_error_handling(api_client, monkeypatch):
     ).json()
     assert vc_bad["status"] == "CONTRADICTED"
 
-    # Upstream LLM failure returns 502 without leaking internals
+    # Stage 3F: Upstream LLM failure returns HTTP 200 GENERATION_UNAVAILABLE with retrieved sentences
+    engine.clear_answer_cache()
     def failing_llm(*_a, **_k):
         raise UpstreamLLMError("secret internal stack trace")
 
     monkeypatch.setattr(engine, "generate_response", failing_llm)
     err_res = api_client.post("/ask", headers=admin_headers, json={"question": "How do rural buses affect school attendance?"})
-    assert err_res.status_code == 502
-    assert "secret internal stack trace" not in err_res.text
+    assert err_res.status_code == 200
+    err_body = err_res.json()
+    assert err_body["status"] == "GENERATION_UNAVAILABLE"
+    assert len(err_body["evidence"]) >= 1
+    assert all(ev["verified"] is False for ev in err_body["evidence"])

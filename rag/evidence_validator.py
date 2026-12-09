@@ -29,9 +29,11 @@ import numpy as np
 # ============================================================
 
 MIN_SUPPORTING_WORDS = 2
+RELEVANCE_FLOOR = 0.30
 HIGH_COVERAGE = 0.65
 MEDIUM_COVERAGE = 0.35
 HIGH_SIMILARITY = 0.50
+EMBEDDING_PARTIAL_THRESHOLD = 0.60
 
 # Unicode digit translation (Devanagari, Tamil, Telugu -> ASCII)
 _INDIC_DIGITS = str.maketrans(
@@ -52,7 +54,7 @@ STOPWORDS: Set[str] = {
     "how", "why", "what", "which", "who", "where", "when", "do", "does", "did",
     "can", "could", "would", "should", "will", "may", "might", "their", "they",
     "them", "there", "here", "it", "its", "have", "has", "had", "very", "also",
-    "such", "some", "many", "most", "other", "been", "being",
+    "such", "other", "been", "being",
     # Hindi (Devanagari)
     "है", "हैं", "था", "थे", "थी", "का", "के", "की", "को", "में", "पर", "से",
     "और", "या", "यह", "वह", "इस", "उस", "एक", "भी", "कर", "करना", "किया",
@@ -79,6 +81,7 @@ NEGATION_TOKENS: Set[str] = {
     "haven't", "havent", "hasn't", "hasnt", "hadn't", "hadnt",
     "lack", "lacks", "lacking", "lacked", "fail", "fails", "failed", "failing",
     "unable", "rarely", "hardly", "seldom", "absent", "denies", "denied",
+    "oppose", "opposed", "opposes", "opposing", "reject", "rejected", "rejects",
     "false", "incorrect", "untrue", "disproved", "refuted", "impossible",
     # Hindi
     "नहीं", "न", "मत", "बिना", "अभाव", "असफल", "असंभव", "गलत",
@@ -133,6 +136,35 @@ ANTONYM_PAIRS: List[Tuple[str, str]] = [
     ("పెరుగుదల", "తగ్గుదల"),
     ("గ్రామీణ", "పట్టణ"),
 ]
+
+# Quantifier / scope escalation sets (EN + conservative HI/TA/TE equivalents)
+_UNIVERSAL_QUANTIFIERS: Set[str] = {
+    "all", "every", "always", "entire", "completely", "only", "solely", "exclusively",
+    "none", "never",
+    # Hindi (standard dictionary equivalents)
+    "सभी", "सारे", "केवल", "हमेशा",
+    # Tamil (standard dictionary equivalents)
+    "அனைத்து", "எல்லா", "மட்டும்",
+    # Telugu (standard dictionary equivalents)
+    "అన్ని", "అందరూ", "మాత్రమే",
+}
+
+_PARTIAL_QUANTIFIERS: Set[str] = {
+    "some", "few", "several", "many", "most", "partial", "partially", "both",
+    "majority", "minority",
+    # Hindi
+    "कुछ", "कई", "अधिकांश",
+    # Tamil
+    "சில", "பல",
+    # Telugu
+    "కొన్ని", "చాలా",
+}
+
+# Conservative agglutinative negative verb suffixes for Tamil & Telugu
+_TAMIL_CLEAR_NEG_SUFFIXES = ("வில்லை", "தில்லை", "மில்லை", "மாட்டாது", "கூடாது", "மாட்டார்கள்")
+_TAMIL_UNCERTAIN_NEG_SUFFIXES = ("ஆது", "இன்றி")
+_TELUGU_CLEAR_NEG_SUFFIXES = ("లేదు", "కాదు", "రాదు", "కూడదు", "వద్దు")
+_TELUGU_UNCERTAIN_NEG_SUFFIXES = ("కుండ", "కండా")
 
 # English morphological normalization (conservative)
 _EN_NORMALIZE: Dict[str, str] = {
@@ -252,17 +284,84 @@ def evidence_keywords(evidence: str) -> Set[str]:
 # NUMERICAL VERIFICATION
 # ============================================================
 
+_YEAR_RANGE_RE = re.compile(r"\b((?:19|20)\d{2})\s*[-–]\s*(\d{2,4})\b")
+
+# Conservative spelled-out English number words (2.6e, English only)
+_EN_UNITS_WORDS: Dict[str, int] = {
+    "zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15,
+    "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
+}
+_EN_TENS_WORDS: Dict[str, int] = {
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
+}
+_EN_SCALE_WORDS: Dict[str, int] = {"hundred": 100, "thousand": 1000}
+_EN_NUM_WORD_SET = set(_EN_UNITS_WORDS) | set(_EN_TENS_WORDS) | set(_EN_SCALE_WORDS)
+
+_SPELLED_NUM_RE = re.compile(
+    r"\b("
+    r"(?:(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[-\s]+(?:one|two|three|four|five|six|seven|eight|nine))"
+    r"|(?:(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:\s+(?:hundred|thousand))?)"
+    r")\b(?:\s*(%|percent|per\s*cent|crore|lakh|million|billion|km|kilometers|kilometres|years?|months?|days?|hours?|rs\.?|inr|₹))?",
+    re.IGNORECASE,
+)
+
+
+def _parse_spelled_en_number(phrase: str) -> Optional[float]:
+    parts = [p for p in re.split(r"[-\s]+", phrase.strip().lower()) if p]
+    if not parts:
+        return None
+    total = 0
+    current = 0
+    for p in parts:
+        if p in _EN_UNITS_WORDS:
+            current += _EN_UNITS_WORDS[p]
+        elif p in _EN_TENS_WORDS:
+            current += _EN_TENS_WORDS[p]
+        elif p == "hundred":
+            current = (current or 1) * 100
+        elif p == "thousand":
+            total += (current or 1) * 1000
+            current = 0
+        else:
+            return None
+    return float(total + current)
+
 _NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9])(\d+(?:,\d{3})*(?:\.\d+)?)\s*(%|percent|per\s*cent|crore|lakh|million|billion|km|kilometers|kilometres|years?|months?|days?|hours?|rs\.?|inr|₹)?",
     re.IGNORECASE,
 )
+
+_CLAUSE_SPLIT_RE = re.compile(
+    r"(?:[.;!?।॥]|,\s*(?:and|but|while|whereas|compared\s+to|however|yet)\b|,\s+|\s+(?:while|whereas|compared\s+to)\s+)",
+    re.IGNORECASE,
+)
+
+
+def _split_clauses(text: str) -> List[str]:
+    norm = normalize_text(text).strip()
+    if not norm:
+        return []
+    parts = [p.strip() for p in _CLAUSE_SPLIT_RE.split(norm) if p and p.strip()]
+    return parts if parts else [norm]
 
 
 def extract_numbers(text: str) -> List[Tuple[float, str]]:
     """Extract normalized (numeric_value, unit) pairs from text."""
     norm = normalize_text(text)
     numbers: List[Tuple[float, str]] = []
-    for match in _NUMBER_RE.finditer(norm):
+    # Mask year ranges like 2020-21 so the trailing "21" is not misread as a plain number
+    masked = norm
+    for m in _YEAR_RANGE_RE.finditer(norm):
+        start_yr = float(m.group(1))
+        end_raw = m.group(2)
+        end_yr = f"{m.group(1)[:2]}{end_raw}" if len(end_raw) == 2 else end_raw
+        numbers.append((start_yr, f"year_range:{m.group(1)}-{end_yr}"))
+    masked = _YEAR_RANGE_RE.sub(" ", masked)
+
+    for match in _NUMBER_RE.finditer(masked):
         raw_num = match.group(1).replace(",", "")
         unit = (match.group(2) or "").strip().lower()
         if unit in {"percent", "per cent"}:
@@ -275,10 +374,33 @@ def extract_numbers(text: str) -> List[Tuple[float, str]]:
             numbers.append((float(raw_num), unit))
         except ValueError:
             continue
+
+    # 2.6e: Conservative spelled-out English number words (zero..twenty, tens, hundred, thousand)
+    for match in _SPELLED_NUM_RE.finditer(masked):
+        phrase = match.group(1)
+        # Avoid pronoun uses like "one of", "one another", "every one"
+        if phrase.strip().lower() == "one":
+            after = masked[match.end(1) : match.end(1) + 12].lower()
+            if re.match(r"^\s+(?:of|another|or|who|that)\b", after):
+                continue
+        val = _parse_spelled_en_number(phrase)
+        if val is None:
+            continue
+        unit = (match.group(2) or "").strip().lower()
+        if unit in {"percent", "per cent"}:
+            unit = "%"
+        elif unit in {"kilometers", "kilometres"}:
+            unit = "km"
+        elif unit in {"rs", "rs.", "₹"}:
+            unit = "inr"
+        numbers.append((val, unit))
+
     return numbers
 
 
 def _number_category(val: float, unit: str) -> str:
+    if unit.startswith("year_range:"):
+        return "year"
     if unit:
         return unit
     if 1900 <= val <= 2100 and float(val).is_integer():
@@ -286,11 +408,25 @@ def _number_category(val: float, unit: str) -> str:
     return "plain"
 
 
+def _numbers_match(c_val: float, c_unit: str, e_val: float, e_unit: str) -> bool:
+    if c_unit.startswith("year_range:") or e_unit.startswith("year_range:"):
+        if c_unit.startswith("year_range:") and e_unit.startswith("year_range:"):
+            return c_unit == e_unit
+        return abs(c_val - e_val) <= 1e-6
+    if abs(c_val - e_val) <= 1e-6:
+        if not c_unit or not e_unit or c_unit == e_unit:
+            return True
+    return False
+
+
+def _non_numeric_keywords(text: str) -> Set[str]:
+    return {w for w in tokenize(text) if not re.fullmatch(r"\d+(?:\.\d+)?", w)}
+
+
 def check_numerical_consistency(claim: str, evidence: str) -> Dict:
     """
-    Verify that every number asserted in the claim is supported by the evidence.
-    Only treats numbers of compatible categories/units (e.g. % vs %, year vs year)
-    as direct numerical contradictions.
+    Verify that every number asserted in the claim is supported by the evidence
+    AND bound to the same local sentence/clause context (not an unordered bag).
     """
     claim_nums = extract_numbers(claim)
     if not claim_nums:
@@ -309,50 +445,105 @@ def check_numerical_consistency(claim: str, evidence: str) -> Dict:
 
     for c_val, c_unit in claim_nums:
         c_cat = _number_category(c_val, c_unit)
-        matched = False
-        for e_val, e_unit in ev_nums:
-            if abs(c_val - e_val) <= 1e-6:
-                if not c_unit or not e_unit or c_unit == e_unit:
-                    matched = True
-                    break
+        matched = any(_numbers_match(c_val, c_unit, e_val, e_unit) for e_val, e_unit in ev_nums)
         if not matched:
             missing.append((c_val, c_unit))
             compatible_ev = [
                 e_val for e_val, e_unit in ev_nums
                 if _number_category(e_val, e_unit) == c_cat
             ]
+            # Also treat crore vs lakh unit swaps on same/similar magnitude as contradiction
+            if not compatible_ev and c_cat in {"crore", "lakh", "million", "billion"}:
+                compatible_ev = [
+                    e_val for e_val, e_unit in ev_nums
+                    if _number_category(e_val, e_unit) in {"crore", "lakh", "million", "billion"}
+                ]
             if compatible_ev:
                 contradicted = True
 
-    if not missing:
+    if missing:
+        formatted_missing = ", ".join(
+            u.split(":", 1)[1] if u.startswith("year_range:") else f"{v:g}{u}"
+            for v, u in missing
+        )
+        if contradicted:
+            formatted_ev = ", ".join(
+                u.split(":", 1)[1] if u.startswith("year_range:") else f"{v:g}{u}"
+                for v, u in ev_nums[:4]
+            )
+            reason = (
+                f"Numerical inconsistency: claim states {formatted_missing}, "
+                f"which conflicts with evidence figures ({formatted_ev})."
+            )
+        else:
+            reason = (
+                f"Unverified numerical claim: {formatted_missing} does not appear in the evidence."
+            )
         return {
-            "consistent": True,
-            "contradicted": False,
+            "consistent": False,
+            "contradicted": contradicted,
             "claim_numbers": claim_nums,
             "evidence_numbers": ev_nums,
-            "missing_numbers": [],
-            "reason": None,
+            "missing_numbers": missing,
+            "reason": reason,
         }
 
-    formatted_missing = ", ".join(f"{v:g}{u}" for v, u in missing)
-    if contradicted:
-        formatted_ev = ", ".join(f"{v:g}{u}" for v, u in ev_nums[:4])
-        reason = (
-            f"Numerical inconsistency: claim states {formatted_missing}, "
-            f"which conflicts with evidence figures ({formatted_ev})."
-        )
-    else:
-        reason = (
-            f"Unverified numerical claim: {formatted_missing} does not appear in the evidence."
-        )
+    # 2b: Clause-level number binding — prevent temporal/entity number swaps across clauses.
+    clauses = _split_clauses(evidence)
+    if len(clauses) >= 2:
+        # Case A: Claim asserts >= 2 numbers (e.g., figure + year). They must co-occur in at least one clause.
+        if len(claim_nums) >= 2:
+            co_occurs = False
+            for clause in clauses:
+                cl_nums = extract_numbers(clause)
+                if all(any(_numbers_match(cv, cu, ev, eu) for ev, eu in cl_nums) for cv, cu in claim_nums):
+                    co_occurs = True
+                    break
+            if not co_occurs:
+                return {
+                    "consistent": False,
+                    "contradicted": True,
+                    "claim_numbers": claim_nums,
+                    "evidence_numbers": ev_nums,
+                    "missing_numbers": [],
+                    "reason": "Numerical binding mismatch: figures from the claim appear in different clauses/contexts in the evidence.",
+                }
+
+        # Case B: Claim asserts 1 number, and evidence has multiple clauses with different same-category numbers.
+        # Verify the clause best matching the claim's non-numeric entities actually contains that number.
+        if len(claim_nums) == 1:
+            c_val, c_unit = claim_nums[0]
+            c_cat = _number_category(c_val, c_unit)
+            c_kw = _non_numeric_keywords(claim)
+            best_clause = None
+            best_kw_hits = 0
+            for clause in clauses:
+                cl_nums = extract_numbers(clause)
+                if not any(_number_category(ev, eu) == c_cat for ev, eu in cl_nums):
+                    continue
+                hits = len(c_kw & _non_numeric_keywords(clause))
+                if hits > best_kw_hits:
+                    best_kw_hits = hits
+                    best_clause = clause
+            if best_clause is not None and best_kw_hits >= 1:
+                best_nums = extract_numbers(best_clause)
+                if not any(_numbers_match(c_val, c_unit, ev, eu) for ev, eu in best_nums):
+                    return {
+                        "consistent": False,
+                        "contradicted": True,
+                        "claim_numbers": claim_nums,
+                        "evidence_numbers": ev_nums,
+                        "missing_numbers": [(c_val, c_unit)],
+                        "reason": "Numerical entity mismatch: the matching clause in the evidence states a different figure.",
+                    }
 
     return {
-        "consistent": False,
-        "contradicted": contradicted,
+        "consistent": True,
+        "contradicted": False,
         "claim_numbers": claim_nums,
         "evidence_numbers": ev_nums,
-        "missing_numbers": missing,
-        "reason": reason,
+        "missing_numbers": [],
+        "reason": None,
     }
 
 
@@ -360,17 +551,70 @@ def check_numerical_consistency(claim: str, evidence: str) -> Dict:
 # NEGATION & POLARITY CONTRADICTION DETECTION
 # ============================================================
 
-def _count_negations(text: str) -> int:
+def _count_negations_detailed(text: str) -> Tuple[int, bool]:
+    """Return (clear_negation_count, has_uncertain_indic_suffix_negation)."""
     tokens = raw_tokens(text)
     count = 0
+    uncertain = False
+    prev_was_neg = False
     for tok in tokens:
+        is_neg = False
         if tok in NEGATION_TOKENS:
-            count += 1
-    # Multi-word Hindi / English negations
+            is_neg = True
+        elif len(tok) >= 5:
+            # 2e: Conservative Tamil & Telugu agglutinative negative suffixes
+            if any(tok.endswith(sfx) for sfx in _TAMIL_CLEAR_NEG_SUFFIXES) or any(
+                tok.endswith(sfx) for sfx in _TELUGU_CLEAR_NEG_SUFFIXES
+            ):
+                is_neg = True
+            elif any(tok.endswith(sfx) for sfx in _TAMIL_UNCERTAIN_NEG_SUFFIXES) or any(
+                tok.endswith(sfx) for sfx in _TELUGU_UNCERTAIN_NEG_SUFFIXES
+            ):
+                uncertain = True
+        if is_neg:
+            # Collapse adjacent emphatic negative concord (e.g. Tamil "வருவதில்லை இல்லை")
+            if not prev_was_neg:
+                count += 1
+            prev_was_neg = True
+        else:
+            prev_was_neg = False
+    # Multi-word English constructions
     norm = normalize_text(text).lower()
     if "not " in norm and "not only" in norm:
         count = max(0, count - 1)
+    return count, uncertain
+
+
+def _count_negations(text: str) -> int:
+    count, _ = _count_negations_detailed(text)
     return count
+
+
+def check_quantifier_consistency(claim: str, evidence_sentence: str) -> Dict:
+    """
+    2c: Detect scope/quantifier escalation (e.g. some/few/several/40% -> all/every/only).
+    """
+    claim_toks = set(raw_tokens(claim))
+    ev_toks = set(raw_tokens(evidence_sentence))
+
+    claim_univ = claim_toks & _UNIVERSAL_QUANTIFIERS
+    ev_univ = ev_toks & _UNIVERSAL_QUANTIFIERS
+    new_univ = claim_univ - ev_univ
+
+    if not new_univ:
+        return {"consistent": True, "reason": None}
+
+    ev_partial = ev_toks & _PARTIAL_QUANTIFIERS
+    ev_pcts = [v for v, u in extract_numbers(evidence_sentence) if u == "%" and 0.0 < v < 100.0]
+
+    if ev_partial or ev_pcts:
+        term = sorted(new_univ)[0]
+        return {
+            "consistent": False,
+            "reason": f"Quantifier/scope escalation: claim asserts '{term}' whereas evidence describes a partial subset.",
+        }
+
+    return {"consistent": True, "reason": None}
 
 
 def _has_antonym_conflict(claim_toks: Set[str], evidence_toks: Set[str]) -> Optional[Tuple[str, str]]:
@@ -383,9 +627,11 @@ def _has_antonym_conflict(claim_toks: Set[str], evidence_toks: Set[str]) -> Opti
 
 
 def check_polarity_consistency(claim: str, evidence_sentence: str) -> Dict:
-    """Detect negation flips and opposing antonym/polarity terms."""
-    claim_neg = _count_negations(claim) % 2 == 1
-    ev_neg = _count_negations(evidence_sentence) % 2 == 1
+    """Detect negation flips, uncertain Indic suffix negations, and opposing antonym/polarity terms."""
+    c_count, c_uncertain = _count_negations_detailed(claim)
+    e_count, e_uncertain = _count_negations_detailed(evidence_sentence)
+    claim_neg = c_count % 2 == 1
+    ev_neg = e_count % 2 == 1
 
     claim_raw = set(raw_tokens(claim))
     ev_raw = set(raw_tokens(evidence_sentence))
@@ -393,23 +639,33 @@ def check_polarity_consistency(claim: str, evidence_sentence: str) -> Dict:
 
     # If both negation flipped AND antonym flipped, they may cancel (e.g., "not regular" vs "irregular").
     if claim_neg != ev_neg and antonym is not None:
-        return {"consistent": True, "reason": None, "type": None}
+        return {"consistent": True, "uncertain": False, "reason": None, "type": None}
 
     if claim_neg != ev_neg:
         return {
             "consistent": False,
+            "uncertain": False,
             "type": "negation_mismatch",
             "reason": "Polarity contradiction: claim negation does not match the evidence statement.",
+        }
+
+    if c_uncertain != e_uncertain:
+        return {
+            "consistent": False,
+            "uncertain": True,
+            "type": "uncertain_negation",
+            "reason": "Possible agglutinative negation difference in Tamil/Telugu; downgraded conservatively.",
         }
 
     if antonym is not None:
         return {
             "consistent": False,
+            "uncertain": False,
             "type": "antonym_mismatch",
             "reason": f"Polarity contradiction: claim uses '{antonym[0]}' whereas evidence states '{antonym[1]}'.",
         }
 
-    return {"consistent": True, "reason": None, "type": None}
+    return {"consistent": True, "uncertain": False, "reason": None, "type": None}
 
 
 # ============================================================
@@ -596,13 +852,15 @@ def _llm_entailment_check(claim: str, evidence: str) -> Optional[Dict]:
         f"CLAIM:\n{claim}\n\nEVIDENCE:\n{evidence}"
     )
     try:
+        from reasoning.pragya_engine import parse_qwen_json
+
         raw = generate_response(prompt)
-        parsed = json.loads(raw)
+        parsed = parse_qwen_json(raw)
         if not isinstance(parsed, dict):
             return None
         verdict = str(parsed.get("verdict", "")).upper().strip()
         span = str(parsed.get("supporting_span", "")).strip()
-        if verdict not in {"SUPPORTED", "PARTIALLY_SUPPORTED", "UNSUPPORTED"}:
+        if verdict not in {"SUPPORTED", "PARTIALLY_SUPPORTED", "CONTRADICTED", "UNSUPPORTED"}:
             return None
         # Require verbatim span verification for any positive entailment verdict.
         if verdict in {"SUPPORTED", "PARTIALLY_SUPPORTED"}:
@@ -662,14 +920,24 @@ def validate_evidence(
     # while contradiction checks focus on the best matching sentence (with chunk fallback for numbers).
     coverage = max(full_overlap["overlap"], sent_overlap)
     emb_sim = _cosine_similarity(claim_embedding, evidence_embedding)
-    similarity = emb_sim if emb_sim is not None else ngram_sim
+    # 2d: Lexical/ngram similarity is used for SUPPORTED; embeddings may only upgrade UNSUPPORTED -> PARTIALLY_SUPPORTED.
+    similarity = ngram_sim
+
+    # 2a: Relevance floor — numerical/negation/reversal CONTRADICTED only when on-topic.
+    non_num_claim = _non_numeric_keywords(claim)
+    non_num_matched = non_num_claim & _non_numeric_keywords(evidence)
+    non_num_cov = (len(non_num_matched) / len(non_num_claim)) if non_num_claim else 0.0
+    on_topic = (
+        (non_num_cov >= RELEVANCE_FLOOR and len(non_num_matched) >= MIN_SUPPORTING_WORDS)
+        or (len(non_num_claim) <= 2 and len(non_num_matched) >= 1)
+    )
 
     contradictions: List[str] = []
 
-    # 1. Numerical verification (highest precision check)
+    # 1. Numerical verification (only CONTRADICTED if on-topic)
     num_check = check_numerical_consistency(claim, evidence)
     if not num_check["consistent"]:
-        if num_check["contradicted"]:
+        if num_check["contradicted"] and on_topic:
             contradictions.append("numerical_mismatch")
             return {
                 "status": "CONTRADICTED",
@@ -681,42 +949,71 @@ def validate_evidence(
                 "contradictions": contradictions,
                 "reason": num_check["reason"],
             }
-        # Missing number without an explicit conflicting figure: cannot be SUPPORTED.
+        # Missing number or off-topic mismatch: cannot be SUPPORTED.
         contradictions.append("unverified_number")
 
-    # 2. Negation & polarity verification
-    polarity = check_polarity_consistency(claim, best_sentence or evidence)
-    if not polarity["consistent"]:
-        contradictions.append(polarity["type"] or "polarity_mismatch")
-        return {
-            "status": "CONTRADICTED",
-            "strength": "NONE",
-            "overlap": round(coverage, 4),
-            "similarity": round(similarity, 4),
-            "matched_words": matched_words,
-            "supporting_span": best_sentence,
-            "contradictions": contradictions,
-            "reason": polarity["reason"],
-        }
+    # 2. Quantifier / scope escalation check (2c)
+    if on_topic:
+        quant = check_quantifier_consistency(claim, best_sentence or evidence)
+        if not quant["consistent"]:
+            contradictions.append("quantifier_escalation")
+            return {
+                "status": "CONTRADICTED",
+                "strength": "NONE",
+                "overlap": round(coverage, 4),
+                "similarity": round(similarity, 4),
+                "matched_words": matched_words,
+                "supporting_span": best_sentence,
+                "contradictions": contradictions,
+                "reason": quant["reason"],
+            }
 
-    # 3. Reversed relationship (subject-object / cause-effect swap)
-    relation = check_relation_direction(claim, best_sentence or evidence)
-    if not relation["consistent"]:
-        contradictions.append("reversed_relation")
-        return {
-            "status": "CONTRADICTED",
-            "strength": "NONE",
-            "overlap": round(coverage, 4),
-            "similarity": round(similarity, 4),
-            "matched_words": matched_words,
-            "supporting_span": best_sentence,
-            "contradictions": contradictions,
-            "reason": relation["reason"],
-        }
+    # 3. Negation & polarity verification (only CONTRADICTED if on-topic)
+    if on_topic:
+        polarity = check_polarity_consistency(claim, best_sentence or evidence)
+        if not polarity["consistent"]:
+            if polarity.get("uncertain"):
+                return {
+                    "status": "PARTIALLY_SUPPORTED",
+                    "strength": "LOW",
+                    "overlap": round(coverage, 4),
+                    "similarity": round(similarity, 4),
+                    "matched_words": matched_words,
+                    "supporting_span": best_sentence,
+                    "contradictions": [],
+                    "reason": polarity["reason"],
+                }
+            contradictions.append(polarity["type"] or "polarity_mismatch")
+            return {
+                "status": "CONTRADICTED",
+                "strength": "NONE",
+                "overlap": round(coverage, 4),
+                "similarity": round(similarity, 4),
+                "matched_words": matched_words,
+                "supporting_span": best_sentence,
+                "contradictions": contradictions,
+                "reason": polarity["reason"],
+            }
 
-    # 4. If claim had an unverified number (not contradicted, just absent), cap at PARTIALLY_SUPPORTED or UNSUPPORTED
+    # 4. Reversed relationship (subject-object / cause-effect swap, only when on-topic)
+    if on_topic:
+        relation = check_relation_direction(claim, best_sentence or evidence)
+        if not relation["consistent"]:
+            contradictions.append("reversed_relation")
+            return {
+                "status": "CONTRADICTED",
+                "strength": "NONE",
+                "overlap": round(coverage, 4),
+                "similarity": round(similarity, 4),
+                "matched_words": matched_words,
+                "supporting_span": best_sentence,
+                "contradictions": contradictions,
+                "reason": relation["reason"],
+            }
+
+    # 5. If claim had an unverified number (not contradicted, just absent), cap at PARTIALLY_SUPPORTED or UNSUPPORTED
     if "unverified_number" in contradictions:
-        if coverage >= MEDIUM_COVERAGE and len(matched_words) >= MIN_SUPPORTING_WORDS:
+        if on_topic and coverage >= MEDIUM_COVERAGE and len(matched_words) >= MIN_SUPPORTING_WORDS:
             return {
                 "status": "PARTIALLY_SUPPORTED",
                 "strength": "LOW",
@@ -738,7 +1035,7 @@ def validate_evidence(
             "reason": num_check["reason"],
         }
 
-    # 5. Optional span-verified LLM entailment check
+    # 6. Optional span-verified LLM entailment check
     if use_llm_entailment and coverage >= MEDIUM_COVERAGE:
         llm_res = _llm_entailment_check(claim, evidence)
         if llm_res:
@@ -754,7 +1051,7 @@ def validate_evidence(
                 "reason": llm_res["reason"] or "Verified via span-grounded entailment.",
             }
 
-    # 6. Direct phrase / high-alignment support (never HIGH purely from raw overlap)
+    # 7. Direct phrase / high-alignment support (never HIGH purely from raw overlap)
     direct = phrase_match(claim, evidence)
     if direct and len(matched_words) >= MIN_SUPPORTING_WORDS:
         return {
@@ -790,7 +1087,7 @@ def validate_evidence(
     if (
         coverage >= MEDIUM_COVERAGE
         and len(matched_words) >= MIN_SUPPORTING_WORDS
-    ) or (emb_sim is not None and emb_sim >= 0.60 and len(matched_words) >= 1):
+    ):
         return {
             "status": "PARTIALLY_SUPPORTED",
             "strength": "MEDIUM" if coverage >= 0.50 else "LOW",
@@ -800,6 +1097,19 @@ def validate_evidence(
             "supporting_span": best_sentence,
             "contradictions": [],
             "reason": "Evidence shares relevant concepts with the claim but does not establish full support.",
+        }
+
+    # 2d: Embedding similarity may ONLY upgrade UNSUPPORTED -> PARTIALLY_SUPPORTED (never SUPPORTED).
+    if emb_sim is not None and emb_sim >= EMBEDDING_PARTIAL_THRESHOLD:
+        return {
+            "status": "PARTIALLY_SUPPORTED",
+            "strength": "LOW",
+            "overlap": round(coverage, 4),
+            "similarity": round(emb_sim, 4),
+            "matched_words": matched_words,
+            "supporting_span": best_sentence,
+            "contradictions": [],
+            "reason": "Semantic similarity suggests partial alignment, but lexical/structural entailment is not established.",
         }
 
     return {
@@ -823,6 +1133,8 @@ def validate_claim(
     evidence_items: List[Dict],
     *,
     use_llm_entailment: bool = False,
+    use_embeddings: bool = False,
+    embed_fn=None,
 ) -> Dict:
     """Validate a claim against multiple retrieved evidence chunks."""
     if not evidence_items:
@@ -838,12 +1150,30 @@ def validate_claim(
             "reason": "No relevant evidence was retrieved to evaluate this claim.",
         }
 
+    claim_emb = None
+    ev_embs: List[Optional[np.ndarray]] = [None] * len(evidence_items)
+    if use_embeddings and claim and claim.strip():
+        try:
+            fn = embed_fn
+            if fn is None:
+                from rag.embedding_model import embed_texts as fn
+            texts_to_embed = [claim] + [item.get("text", "") for item in evidence_items]
+            mat = np.asarray(fn(texts_to_embed), dtype="float32")
+            if mat.ndim == 2 and mat.shape[0] == len(texts_to_embed):
+                claim_emb = mat[0]
+                ev_embs = [mat[i + 1] for i in range(len(evidence_items))]
+        except Exception:
+            claim_emb = None
+            ev_embs = [None] * len(evidence_items)
+
     results = []
-    for item in evidence_items:
+    for idx, item in enumerate(evidence_items):
         evidence_text = item.get("text", "")
         validation = validate_evidence(
             claim,
             evidence_text,
+            claim_embedding=claim_emb,
+            evidence_embedding=ev_embs[idx],
             use_llm_entailment=use_llm_entailment,
         )
         results.append({

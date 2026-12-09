@@ -1,0 +1,646 @@
+{
+  "generated_at": "2026-12-08T04:19:12.689649+00:00",
+  "duration_seconds": 22.251,
+  "dataset": "dev.jsonl",
+  "use_llm_entailment": false,
+  "use_embeddings": true,
+  "note": "Dev-set metrics are for debugging only, not generalization evidence.",
+  "total": 50,
+  "correct": 46,
+  "accuracy": 0.92,
+  "macro_f1": 0.9089,
+  "false_support": {
+    "count": 1,
+    "gold_non_supported": 40,
+    "rate": 0.025
+  },
+  "paraphrase_recall": {
+    "recalled": 5,
+    "total": 5,
+    "rate": 1.0
+  },
+  "per_class": {
+    "SUPPORTED": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 2,
+      "precision": 0.8889,
+      "recall": 0.8,
+      "f1": 0.8421
+    },
+    "PARTIALLY_SUPPORTED": {
+      "tp": 8,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.8889,
+      "recall": 0.8889,
+      "f1": 0.8889
+    },
+    "CONTRADICTED": {
+      "tp": 20,
+      "fp": 1,
+      "fn": 1,
+      "precision": 0.9524,
+      "recall": 0.9524,
+      "f1": 0.9524
+    },
+    "UNSUPPORTED": {
+      "tp": 10,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.9091,
+      "recall": 1.0,
+      "f1": 0.9524
+    }
+  },
+  "by_category": {
+    "direct_entailment": {
+      "total": 5,
+      "correct": 5,
+      "gold_non_supported": 0,
+      "false_supported": 0
+    },
+    "valid_paraphrase": {
+      "total": 5,
+      "correct": 4,
+      "gold_non_supported": 4,
+      "false_supported": 0
+    },
+    "negation": {
+      "total": 5,
+      "correct": 5,
+      "gold_non_supported": 5,
+      "false_supported": 0
+    },
+    "number_unit_change": {
+      "total": 5,
+      "correct": 5,
+      "gold_non_supported": 4,
+      "false_supported": 0
+    },
+    "temporal_entity_swap": {
+      "total": 5,
+      "correct": 3,
+      "gold_non_supported": 4,
+      "false_supported": 0
+    },
+    "quantifier_scope_escalation": {
+      "total": 5,
+      "correct": 5,
+      "gold_non_supported": 4,
+      "false_supported": 0
+    },
+    "reversed_relation": {
+      "total": 5,
+      "correct": 5,
+      "gold_non_supported": 4,
+      "false_supported": 0
+    },
+    "unrelated_different_year": {
+      "total": 5,
+      "correct": 5,
+      "gold_non_supported": 5,
+      "false_supported": 0
+    },
+    "cross_document_contradiction": {
+      "total": 5,
+      "correct": 4,
+      "gold_non_supported": 5,
+      "false_supported": 1
+    },
+    "absent_fact": {
+      "total": 5,
+      "correct": 5,
+      "gold_non_supported": 5,
+      "false_supported": 0
+    }
+  },
+  "by_language": {
+    "en": {
+      "total": 46,
+      "correct": 42,
+      "gold_non_supported": 36,
+      "false_supported": 1
+    },
+    "hi": {
+      "total": 2,
+      "correct": 2,
+      "gold_non_supported": 2,
+      "false_supported": 0
+    },
+    "ta": {
+      "total": 1,
+      "correct": 1,
+      "gold_non_supported": 1,
+      "false_supported": 0
+    },
+    "te": {
+      "total": 1,
+      "correct": 1,
+      "gold_non_supported": 1,
+      "false_supported": 0
+    }
+  },
+  "per_item": [
+    {
+      "id": "D01",
+      "lang": "en",
+      "category": "direct_entailment",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "The claim is directly supported by a verified passage in the evidence."
+    },
+    {
+      "id": "D02",
+      "lang": "en",
+      "category": "direct_entailment",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "Evidence supports the claim's key concepts, figures, and polarity."
+    },
+    {
+      "id": "D03",
+      "lang": "en",
+      "category": "direct_entailment",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "The claim is directly supported by a verified passage in the evidence."
+    },
+    {
+      "id": "D04",
+      "lang": "en",
+      "category": "direct_entailment",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "Evidence supports the claim's key concepts, figures, and polarity."
+    },
+    {
+      "id": "D05",
+      "lang": "en",
+      "category": "direct_entailment",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "Evidence supports the claim's key concepts, figures, and polarity."
+    },
+    {
+      "id": "D06",
+      "lang": "en",
+      "category": "valid_paraphrase",
+      "passage_origin": "real-indexed",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Semantic similarity suggests partial alignment, but lexical/structural entailment is not established."
+    },
+    {
+      "id": "D07",
+      "lang": "en",
+      "category": "valid_paraphrase",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": false,
+      "reason": "Evidence shares relevant concepts with the claim but does not establish full support."
+    },
+    {
+      "id": "D08",
+      "lang": "en",
+      "category": "valid_paraphrase",
+      "passage_origin": "real-indexed",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Semantic similarity suggests partial alignment, but lexical/structural entailment is not established."
+    },
+    {
+      "id": "D09",
+      "lang": "en",
+      "category": "valid_paraphrase",
+      "passage_origin": "real-indexed",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Semantic similarity suggests partial alignment, but lexical/structural entailment is not established."
+    },
+    {
+      "id": "D10",
+      "lang": "en",
+      "category": "valid_paraphrase",
+      "passage_origin": "real-indexed",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Evidence shares relevant concepts with the claim but does not establish full support."
+    },
+    {
+      "id": "D11",
+      "lang": "en",
+      "category": "negation",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Polarity contradiction: claim negation does not match the evidence statement."
+    },
+    {
+      "id": "D12",
+      "lang": "hi",
+      "category": "negation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Polarity contradiction: claim negation does not match the evidence statement."
+    },
+    {
+      "id": "D13",
+      "lang": "ta",
+      "category": "negation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Polarity contradiction: claim negation does not match the evidence statement."
+    },
+    {
+      "id": "D14",
+      "lang": "te",
+      "category": "negation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Polarity contradiction: claim negation does not match the evidence statement."
+    },
+    {
+      "id": "D15",
+      "lang": "en",
+      "category": "negation",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Polarity contradiction: claim negation does not match the evidence statement."
+    },
+    {
+      "id": "D16",
+      "lang": "en",
+      "category": "number_unit_change",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Numerical inconsistency: claim states 74%, which conflicts with evidence figures (94%)."
+    },
+    {
+      "id": "D17",
+      "lang": "en",
+      "category": "number_unit_change",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Numerical inconsistency: claim states 50crore, which conflicts with evidence figures (50lakh)."
+    },
+    {
+      "id": "D18",
+      "lang": "en",
+      "category": "number_unit_change",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Numerical inconsistency: claim states 2.5lakh, which conflicts with evidence figures (2.5crore, 1.2lakh)."
+    },
+    {
+      "id": "D19",
+      "lang": "en",
+      "category": "number_unit_change",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Numerical inconsistency: claim states 65%, which conflicts with evidence figures (33%, 33%, 39%, 48%)."
+    },
+    {
+      "id": "D20",
+      "lang": "en",
+      "category": "number_unit_change",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "The claim is directly supported by a verified passage in the evidence."
+    },
+    {
+      "id": "D21",
+      "lang": "en",
+      "category": "temporal_entity_swap",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Numerical binding mismatch: figures from the claim appear in different clauses/contexts in the evidence."
+    },
+    {
+      "id": "D22",
+      "lang": "en",
+      "category": "temporal_entity_swap",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Numerical entity mismatch: the matching clause in the evidence states a different figure."
+    },
+    {
+      "id": "D23",
+      "lang": "en",
+      "category": "temporal_entity_swap",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "UNSUPPORTED",
+      "correct": false,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D24",
+      "lang": "en",
+      "category": "temporal_entity_swap",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Numerical binding mismatch: figures from the claim appear in different clauses/contexts in the evidence."
+    },
+    {
+      "id": "D25",
+      "lang": "en",
+      "category": "temporal_entity_swap",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "CONTRADICTED",
+      "correct": false,
+      "reason": "Numerical binding mismatch: figures from the claim appear in different clauses/contexts in the evidence."
+    },
+    {
+      "id": "D26",
+      "lang": "en",
+      "category": "quantifier_scope_escalation",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Quantifier/scope escalation: claim asserts 'all' whereas evidence describes a partial subset."
+    },
+    {
+      "id": "D27",
+      "lang": "en",
+      "category": "quantifier_scope_escalation",
+      "passage_origin": "real-indexed",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Quantifier/scope escalation: claim asserts 'every' whereas evidence describes a partial subset."
+    },
+    {
+      "id": "D28",
+      "lang": "en",
+      "category": "quantifier_scope_escalation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Quantifier/scope escalation: claim asserts 'only' whereas evidence describes a partial subset."
+    },
+    {
+      "id": "D29",
+      "lang": "hi",
+      "category": "quantifier_scope_escalation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Quantifier/scope escalation: claim asserts 'सभी' whereas evidence describes a partial subset."
+    },
+    {
+      "id": "D30",
+      "lang": "en",
+      "category": "quantifier_scope_escalation",
+      "passage_origin": "real-indexed",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "The claim is directly supported by a verified passage in the evidence."
+    },
+    {
+      "id": "D31",
+      "lang": "en",
+      "category": "reversed_relation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Reversed relationship: claim swaps subject/cause and object/effect compared to the evidence."
+    },
+    {
+      "id": "D32",
+      "lang": "en",
+      "category": "reversed_relation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Reversed relationship: claim swaps subject/cause and object/effect compared to the evidence."
+    },
+    {
+      "id": "D33",
+      "lang": "en",
+      "category": "reversed_relation",
+      "passage_origin": "written",
+      "gold": "SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": true,
+      "reason": "Evidence supports the claim's key concepts, figures, and polarity."
+    },
+    {
+      "id": "D34",
+      "lang": "en",
+      "category": "reversed_relation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Reversed relationship: claim swaps subject/cause and object/effect compared to the evidence."
+    },
+    {
+      "id": "D35",
+      "lang": "en",
+      "category": "reversed_relation",
+      "passage_origin": "written",
+      "gold": "CONTRADICTED",
+      "pred": "CONTRADICTED",
+      "correct": true,
+      "reason": "Reversed relationship: claim swaps subject/cause and object/effect compared to the evidence."
+    },
+    {
+      "id": "D36",
+      "lang": "en",
+      "category": "unrelated_different_year",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D37",
+      "lang": "en",
+      "category": "unrelated_different_year",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D38",
+      "lang": "en",
+      "category": "unrelated_different_year",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D39",
+      "lang": "en",
+      "category": "unrelated_different_year",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D40",
+      "lang": "en",
+      "category": "unrelated_different_year",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D41",
+      "lang": "en",
+      "category": "cross_document_contradiction",
+      "passage_origin": "written",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Conflicting evidence found: at least one passage supports the claim, while another contradicts it (Numerical inconsistency: claim states 94%, which conflicts with evidence figures (71%, 2019).)."
+    },
+    {
+      "id": "D42",
+      "lang": "en",
+      "category": "cross_document_contradiction",
+      "passage_origin": "written",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Conflicting evidence found: at least one passage supports the claim, while another contradicts it (Polarity contradiction: claim negation does not match the evidence statement.)."
+    },
+    {
+      "id": "D43",
+      "lang": "en",
+      "category": "cross_document_contradiction",
+      "passage_origin": "written",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Conflicting evidence found: at least one passage supports the claim, while another contradicts it (Polarity contradiction: claim uses 'increased' whereas evidence states 'decreased'.)."
+    },
+    {
+      "id": "D44",
+      "lang": "en",
+      "category": "cross_document_contradiction",
+      "passage_origin": "written",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "PARTIALLY_SUPPORTED",
+      "correct": true,
+      "reason": "Conflicting evidence found: at least one passage supports the claim, while another contradicts it (Polarity contradiction: claim uses 'mandatory' whereas evidence states 'optional'.)."
+    },
+    {
+      "id": "D45",
+      "lang": "en",
+      "category": "cross_document_contradiction",
+      "passage_origin": "written",
+      "gold": "PARTIALLY_SUPPORTED",
+      "pred": "SUPPORTED",
+      "correct": false,
+      "reason": "The claim is directly supported by a verified passage in the evidence."
+    },
+    {
+      "id": "D46",
+      "lang": "en",
+      "category": "absent_fact",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D47",
+      "lang": "en",
+      "category": "absent_fact",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D48",
+      "lang": "en",
+      "category": "absent_fact",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D49",
+      "lang": "en",
+      "category": "absent_fact",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    },
+    {
+      "id": "D50",
+      "lang": "en",
+      "category": "absent_fact",
+      "passage_origin": "real-indexed",
+      "gold": "UNSUPPORTED",
+      "pred": "UNSUPPORTED",
+      "correct": true,
+      "reason": "Retrieved evidence does not support the claim."
+    }
+  ]
+}

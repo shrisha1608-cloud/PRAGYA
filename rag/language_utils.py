@@ -53,8 +53,10 @@ def detect_language(text: str) -> Dict:
         counts = {"hi": dev, "ta": tam, "te": tel}
         dominant = max(counts, key=counts.get)
         is_code_mixed = lat >= 4 and indic_total >= 4
+        # 4c: Require a meaningful non-Latin ratio (>= 0.20) so a stray Indic word does not flip an English query
+        resolved_lang = dominant if non_latin_ratio >= 0.20 else "en"
         return {
-            "language": dominant,
+            "language": resolved_lang,
             "is_code_mixed": is_code_mixed,
             "non_latin_ratio": round(non_latin_ratio, 4),
         }

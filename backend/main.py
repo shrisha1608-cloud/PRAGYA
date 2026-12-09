@@ -43,7 +43,9 @@ from backend.auth import (
     revoke_token,
 )
 from backend.config import (
+    ALLOW_REGISTRATION,
     CORS_ORIGINS,
+    DATA_DIR,
     EMBEDDING_MODEL,
     ENVIRONMENT,
     INDEX_DIR,
@@ -54,10 +56,14 @@ from backend.config import (
     QWEN_MODEL,
     RATE_LIMIT_REQUESTS,
     RATE_LIMIT_WINDOW_SECONDS,
+    SEED_DIR,
+    TRUSTED_PROXY_HOPS,
     UPLOAD_DIR,
     configure_logging,
     validate_startup_config,
 )
+from backend.document_registry import get_document_meta, is_demo_document, should_include_demo_docs
+from backend.seed_bootstrap import ensure_seeded_data_dir
 from backend.metrics_store import (
     get_live_metrics,
     get_offline_eval_report,
@@ -77,7 +83,7 @@ from backend.upload_store import (
 from llm.qwen import UpstreamLLMError
 from rag.evidence_validator import validate_claim as validate_evidence_claim
 from rag.pdf_retriever import clear_index_cache, search_with_diagnostics
-from reasoning.pragya_engine import analyze
+from reasoning.pragya_engine import analyze, translate_verified_claims
 
 logger = configure_logging()
 
@@ -90,12 +96,19 @@ logger = configure_logging()
 async def lifespan(_app: FastAPI):
     for warning in validate_startup_config():
         logger.warning(warning)
+    if SEED_DIR is not None:
+        ensure_seeded_data_dir(seed_dir=SEED_DIR, data_dir=DATA_DIR)
     bootstrap_users_from_env()
     try:
         from rag.embedding_model import load_model
         load_model(verbose=False)
     except Exception:
-        logger.info("Embedding model warmup deferred until Ollama is reachable.")
+        logger.info("Embedding model warmup deferred until model service is reachable.")
+    try:
+        from llm.qwen import warm_model
+        warm_model(verbose=False)
+    except Exception:
+        logger.info("Generation model warmup deferred until model service is reachable.")
     yield
 
 
@@ -123,12 +136,32 @@ _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
 
 
+def _resolve_client_ip(request: Request) -> str:
+    """
+    Resolve client IP for rate limiting.
+    Ignores X-Forwarded-For unless TRUSTED_PROXY_HOPS > 0, taking the rightmost
+    untrusted hop so spoofed client-supplied X-Forwarded-For prefixes are ignored.
+    """
+    direct_ip = request.client.host if request.client else "unknown"
+    hops = int(TRUSTED_PROXY_HOPS)
+    if hops <= 0:
+        return direct_ip
+    xff = request.headers.get("x-forwarded-for", "")
+    if not xff:
+        return direct_ip
+    chain = [part.strip() for part in xff.split(",") if part.strip()]
+    if not chain:
+        return direct_ip
+    idx = max(0, len(chain) - hops)
+    return chain[idx]
+
+
 @app.middleware("http")
 async def rate_limit_middleware(request: Request, call_next):
     if request.url.path in {"/health", "/auth/status"}:
         return await call_next(request)
 
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _resolve_client_ip(request)
     now = time.monotonic()
     cutoff = now - RATE_LIMIT_WINDOW_SECONDS
 
@@ -155,6 +188,11 @@ class AskRequest(BaseModel):
     language: str = Field(default="en", max_length=16)
 
 
+class TranslateClaimsRequest(BaseModel):
+    answer_id: str = Field(min_length=8, max_length=64)
+    lang: str = Field(min_length=2, max_length=16)
+
+
 class ClaimRequest(BaseModel):
     claim: str = Field(min_length=1, max_length=4000)
 
@@ -179,11 +217,11 @@ class RegisterRequest(BaseModel):
 def _public_error(error: Exception) -> str:
     """Keep internal tracebacks and secrets out of client responses."""
     message = str(error).lower()
-    if "ollama" in message or "connection" in message or "timeout" in message:
-        return "The local Ollama service or configured model is unavailable. Start Ollama and retry."
+    if "ollama" in message or "model service" in message or "connection" in message or "timeout" in message:
+        return "The AI model service is currently unavailable. Please retry shortly."
     if "faiss" in message or "metadata" in message or "index" in message:
         return "The local evidence index is unavailable or inconsistent. Check or rebuild the evidence index and retry."
-    return "PRAGYA could not complete this request. Please retry or check the local system status."
+    return "PRAGYA could not complete this request. Please retry or check the system status."
 
 
 def _metadata_documents() -> list[dict]:
@@ -223,6 +261,11 @@ def _metadata_documents() -> list[dict]:
     for document in documents.values():
         document["pages"] = len(document["pages"])
         document["sections"] = len(document["sections"])
+        reg = get_document_meta(document["id"])
+        document["title"] = reg["title"]
+        document["doc_type"] = reg["doc_type"]
+        document["publisher"] = reg["publisher"]
+        document["official_url"] = reg["official_url"]
     return list(documents.values())
 
 
@@ -298,6 +341,18 @@ def auth_status():
 
 @app.post("/auth/register", status_code=status.HTTP_201_CREATED)
 def auth_register(payload: RegisterRequest, response: Response):
+    env_mode = os.getenv("PRAGYA_ENV", ENVIRONMENT).strip().lower()
+    allow_reg_env = os.getenv("PRAGYA_ALLOW_REGISTRATION")
+    allow_reg = (
+        allow_reg_env.strip().lower() in {"1", "true", "yes", "on"}
+        if allow_reg_env is not None
+        else (ALLOW_REGISTRATION if env_mode != "production" else False)
+    )
+    if env_mode == "production" and not allow_reg:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public registration is disabled in production.",
+        )
     try:
         user = register_user(
             email=payload.email,
@@ -425,10 +480,12 @@ def get_document_page(source: str, page: int):
             "chunk_id": item.get("chunk_id"),
             "section": item.get("section", ""),
             "page": item.get("page"),
+            "pages": item.get("pages", [item.get("page")] if item.get("page") is not None else []),
             "text": item.get("text", ""),
         }
         for item in metadata
-        if str(item.get("source", "")) == source and item.get("page") == page
+        if str(item.get("source", "")) == source
+        and (item.get("page") == page or page in (item.get("pages") or []))
     ]
     if not matched:
         raise HTTPException(
@@ -580,14 +637,14 @@ def admin_reindex(_admin: dict = Depends(require_admin)):
 # ============================================================
 
 @app.post("/ask")
-def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
+def ask_pragya(request: AskRequest, user: dict = Depends(get_current_user)):
     question = request.question.strip()
     if not question:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Question cannot be empty.")
 
     started = time.perf_counter()
     try:
-        result = analyze(question, language=request.language)
+        result = analyze(question, language=request.language, user_id=user.get("email"))
     except UpstreamLLMError as error:
         logger.warning("Upstream LLM error on /ask: %s", error)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=_public_error(error)) from error
@@ -606,9 +663,15 @@ def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
 
     return {
         "success": True,
+        "answer_id": result.get("answer_id"),
         "question": question,
         "abstained": bool(result.get("abstained", False)),
         "retrieval_status": result.get("retrieval_status", "OK"),
+        "answer_text": result.get("answer_text", ""),
+        "displayed_claims": result.get("displayed_claims", []),
+        "withheld_claims": result.get("withheld_claims", []),
+        "verification_summary": result.get("verification_summary"),
+        "text_quality": result.get("text_quality"),
         "result": result,
         "evidence": result.get("evidence", []),
         "provenance": result.get("retrieved_sources", []),
@@ -617,8 +680,21 @@ def ask_pragya(request: AskRequest, _user: dict = Depends(get_current_user)):
     }
 
 
+@app.post("/translate-claims")
+def translate_claims_endpoint(
+    payload: TranslateClaimsRequest,
+    user: dict = Depends(get_current_user),
+):
+    """Pass 2 (3E): Translate server-cached verified claims by answer_id (owner-bound)."""
+    try:
+        translated = translate_verified_claims(payload.answer_id, payload.lang, user_id=user.get("email"))
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return {"success": True, **translated}
+
+
 @app.get("/search")
-def search_documents(q: str = ""):
+def search_documents(q: str = Query(default="", max_length=1000)):
     query = q.strip()
     if not query:
         return {"success": True, "query": query, "retrieval_status": "EMPTY_QUERY", "results": [], "count": 0}

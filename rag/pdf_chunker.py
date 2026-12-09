@@ -1,8 +1,11 @@
+import hashlib
 import re
+import unicodedata
 from pathlib import Path
 from collections import Counter
 
 from rag.pdf_loader import load_pdf
+from rag.text_quality import garble_ratio, has_control_chars
 
 
 # ============================================================
@@ -10,10 +13,32 @@ from rag.pdf_loader import load_pdf
 # ============================================================
 
 DEFAULT_MAX_CHARS = 1200
+DEFAULT_OVERLAP_CHARS = 150
+QUARANTINE_UNREADABLE_THRESHOLD = 0.30
 
 # Used only for identifying suspicious fragments.
 # We do NOT blindly delete everything below this size.
 MIN_CHUNK_CHARS = 80
+
+_RAW_CONTROL_RE = re.compile(r"[\x01-\x08\x0b\x0c\x0e-\x1f]")
+
+
+def _has_raw_control_chars(text: str) -> bool:
+    return bool(text and _RAW_CONTROL_RE.search(text))
+
+
+def _count_meaningful_words(text: str, min_letters: int = 2) -> int:
+    """Unicode-aware word counter supporting Latin and Indic scripts (Devanagari, Tamil, Telugu, etc.)."""
+    if not text:
+        return 0
+    count = 0
+    for token in re.split(r"[\s,;:.!?।॥()\[\]{}\"'/\\|—–-]+", text):
+        if not token:
+            continue
+        letters = sum(1 for ch in token if unicodedata.category(ch).startswith("L"))
+        if letters >= min_letters:
+            count += 1
+    return count
 
 
 # ============================================================
@@ -847,12 +872,19 @@ def join_lines(lines):
     )
 
     # --------------------------------------------------------
-    # Repair words broken by PDF line wrapping.
+    # Repair words broken by PDF line wrapping (lowercase pairs only;
+    # preserve digit ranges such as 2024-25).
     # --------------------------------------------------------
 
     text = re.sub(
-        r"(\w)-\s+(\w)",
+        r"([a-z])-\s+([a-z])",
         r"\1\2",
+        text
+    )
+
+    text = re.sub(
+        r"(\d)-\s+(\d)",
+        r"\1-\2",
         text
     )
 
@@ -1204,12 +1236,27 @@ def build_paragraph_blocks(
 # LONG PARAGRAPH SPLITTING
 # ============================================================
 
+def _tail_overlap(text: str, overlap_chars: int) -> str:
+    """Return up to overlap_chars from the end of text, snapped to a word boundary."""
+    if overlap_chars <= 0 or not text:
+        return ""
+    if len(text) <= overlap_chars:
+        return text.strip()
+    snippet = text[-overlap_chars:]
+    space_idx = snippet.find(" ")
+    if space_idx != -1 and space_idx < len(snippet) - 10:
+        snippet = snippet[space_idx + 1:]
+    return snippet.strip()
+
+
 def split_by_sentences(
     text,
-    max_chars
+    max_chars,
+    overlap_chars=DEFAULT_OVERLAP_CHARS,
 ):
     """
-    Split long paragraphs at sentence boundaries.
+    Split long paragraphs at sentence boundaries (English + Indic danda/double-danda)
+    with optional ~150-char trailing overlap.
     """
 
     text = normalize_text(
@@ -1220,7 +1267,7 @@ def split_by_sentences(
         return [text]
 
     sentences = re.split(
-        r"(?<=[.!?])\s+",
+        r"(?<=[.!?।॥])\s+",
         text
     )
 
@@ -1257,7 +1304,14 @@ def split_by_sentences(
                 current
             )
 
-            current = sentence
+            overlap = _tail_overlap(current, overlap_chars) if overlap_chars else ""
+            # Do not bleed a previous Figure/Table block into a new Figure/Table chunk
+            if re.match(r"^(?:Figure|Table|As highlighted in Figure)\b", sentence, re.IGNORECASE):
+                overlap = ""
+            if overlap and len(overlap) + 1 + len(sentence) <= max_chars:
+                current = overlap + " " + sentence
+            else:
+                current = sentence
 
     if current:
         pieces.append(
@@ -1312,7 +1366,8 @@ def split_by_words(
 
 def split_long_text(
     text,
-    max_chars
+    max_chars,
+    overlap_chars=DEFAULT_OVERLAP_CHARS,
 ):
     """
     Sentence-aware first, word-aware fallback.
@@ -1323,7 +1378,8 @@ def split_long_text(
 
     sentence_pieces = split_by_sentences(
         text,
-        max_chars
+        max_chars,
+        overlap_chars=overlap_chars,
     )
 
     final = []
@@ -1384,13 +1440,8 @@ def is_meaningful_short_chunk(
     ):
         return False
 
-    words = re.findall(
-        r"[A-Za-z]{2,}",
-        text
-    )
-
-    # Keep short meaningful prose.
-    if len(words) >= 8:
+    # Keep short meaningful prose (Unicode-aware for Latin and Indic scripts).
+    if _count_meaningful_words(text, min_letters=2) >= 6:
         return True
 
     return False
@@ -1639,7 +1690,9 @@ def merge_short_continuations(
 
 def create_chunks(
     pages,
-    max_chars=DEFAULT_MAX_CHARS
+    max_chars=DEFAULT_MAX_CHARS,
+    overlap_chars=DEFAULT_OVERLAP_CHARS,
+    quarantined_out=None,
 ):
     """
     Complete PRAGYA PDF chunking pipeline.
@@ -1657,6 +1710,15 @@ def create_chunks(
     total_pages = len(
         pages
     )
+
+    page_meta = {}
+    for p in pages:
+        pno = p.get("page")
+        page_meta[pno] = {
+            "printed_page": p.get("printed_page"),
+            "unreadable_ratio": float(p.get("unreadable_ratio", 0.0) or 0.0),
+            "norm_text": normalize_text(p.get("text", "")),
+        }
 
     # --------------------------------------------------------
     # 1. Detect common headers / footers.
@@ -1766,7 +1828,8 @@ def create_chunks(
 
         pieces = split_long_text(
             text,
-            max_chars
+            max_chars,
+            overlap_chars=overlap_chars,
         )
 
         for piece in pieces:
@@ -1865,16 +1928,61 @@ def create_chunks(
     chunks = unique_chunks
 
     # --------------------------------------------------------
-    # 8. Assign IDs only after all modifications.
+    # 7b. Quarantine unreadable / control-char chunks (never index garble).
+    # --------------------------------------------------------
+
+    clean_chunks = []
+    for chunk in chunks:
+        ctext = chunk["text"]
+        pages_for_chunk = chunk.get("pages") or ([chunk["page"]] if chunk.get("page") is not None else [])
+        max_unreadable = max(
+            (page_meta.get(p, {}).get("unreadable_ratio", 0.0) for p in pages_for_chunk),
+            default=0.0,
+        )
+        g_ratio = garble_ratio(ctext)
+        has_ctrl = _has_raw_control_chars(ctext) or has_control_chars(ctext)
+        if has_ctrl or max_unreadable >= QUARANTINE_UNREADABLE_THRESHOLD or g_ratio >= 0.10:
+            if quarantined_out is not None:
+                quarantined_out.append({
+                    "source": chunk.get("source", ""),
+                    "page": chunk.get("page"),
+                    "pages": pages_for_chunk,
+                    "reason": (
+                        "control_chars" if has_ctrl
+                        else "page_unreadable_ratio>=0.30" if max_unreadable >= QUARANTINE_UNREADABLE_THRESHOLD
+                        else "garble_ratio>=0.10"
+                    ),
+                    "page_unreadable_ratio": round(max_unreadable, 4),
+                    "garble_ratio": round(g_ratio, 4),
+                    "text_preview": ctext[:160],
+                })
+            continue
+        clean_chunks.append(chunk)
+
+    chunks = clean_chunks
+
+    # --------------------------------------------------------
+    # 8. Attach provenance metadata (sha256, start_char, end_char, printed_page) & IDs.
     # --------------------------------------------------------
 
     for chunk_id, chunk in enumerate(
         chunks
     ):
+        ctext = chunk["text"]
+        first_page = chunk.get("page")
+        pm = page_meta.get(first_page, {})
+        page_text = pm.get("norm_text", "")
+        anchor = ctext[:48]
+        start_char = page_text.find(anchor) if (page_text and anchor) else -1
+        if start_char < 0:
+            start_char = 0
+        end_char = start_char + len(ctext)
 
-        chunk[
-            "chunk_id"
-        ] = chunk_id
+        chunk["chunk_id"] = chunk_id
+        chunk["printed_page"] = pm.get("printed_page")
+        chunk["start_char"] = start_char
+        chunk["end_char"] = end_char
+        chunk["text_sha256"] = hashlib.sha256(ctext.encode("utf-8")).hexdigest()
 
     return chunks
 
@@ -1909,11 +2017,8 @@ def is_junk_chunk(
     ):
         return True
 
-    # No meaningful alphabetic content.
-    if not re.search(
-        r"[A-Za-z]{3,}",
-        text
-    ):
+    # No meaningful alphabetic/Unicode word content.
+    if _count_meaningful_words(text, min_letters=2) < 1:
         return True
 
     return False

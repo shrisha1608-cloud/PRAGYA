@@ -4,16 +4,45 @@ services:
     runtime: docker
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
+    # HARD CONSTRAINT: Run a single instance with --workers 1 (set in Dockerfile).
+    # PRAGYA stores mutable state (users.json, revoked_tokens.json, upload_status.json,
+    # runtime_metrics.json, FAISS index generations) on this single persistent disk and
+    # uses in-process locks, rate-limit buckets, and verified-answer caches.
+    disk:
+      name: pragya-data
+      mountPath: /var/data/pragya
+      sizeGB: 5
     envVars:
       - key: PRAGYA_ENV
         value: production
+      - key: PRAGYA_DATA_DIR
+        value: /var/data/pragya
+      - key: PRAGYA_SEED_DIR
+        value: /app/seed_data
+      - key: PRAGYA_TRUSTED_PROXY_HOPS
+        value: "1"
+      - key: PRAGYA_ALLOW_REGISTRATION
+        value: "false"
+      - key: PRAGYA_INCLUDE_DEMO_DOCS
+        value: "false"
       - key: PRAGYA_JWT_SECRET
         generateValue: true
-      - key: PRAGYA_OLLAMA_HOST
+      # Remote model service (Render web services cannot host qwen3:4b locally).
+      - key: OLLAMA_HOST
+        sync: false
+      - key: PRAGYA_OLLAMA_AUTH_TOKEN
         sync: false
       - key: PRAGYA_CORS_ORIGINS
+        sync: false
+      - key: PRAGYA_BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: PRAGYA_BOOTSTRAP_ADMIN_PASSWORD
         sync: false
       - key: PRAGYA_EMBEDDING_MODEL
         value: qwen3-embedding:0.6b
       - key: PRAGYA_QWEN_MODEL
         value: qwen3:4b
+      - key: PRAGYA_LLM_KEEP_ALIVE
+        value: 30m
+      - key: PRAGYA_EMBEDDING_KEEP_ALIVE
+        value: 30m

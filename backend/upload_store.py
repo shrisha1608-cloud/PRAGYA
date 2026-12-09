@@ -14,7 +14,7 @@ from typing import Dict, Optional
 
 import pymupdf
 
-from backend.config import MAX_CONCURRENT_UPLOADS, MAX_UPLOAD_BYTES, STATE_DIR
+from backend.config import MAX_CONCURRENT_UPLOADS, MAX_UPLOAD_BYTES, MAX_UPLOAD_PAGES, STATE_DIR
 
 _STATE_LOCK = threading.RLock()
 _UPLOAD_SEMAPHORE = threading.BoundedSemaphore(MAX_CONCURRENT_UPLOADS)
@@ -57,13 +57,19 @@ def validate_pdf_bytes(data: bytes) -> int:
     try:
         doc = pymupdf.open(stream=data, filetype="pdf")
         try:
+            if doc.is_encrypted:
+                raise ValueError("Encrypted or password-protected PDF documents are not supported.")
             page_count = len(doc)
         finally:
             doc.close()
+    except ValueError:
+        raise
     except Exception as exc:
         raise ValueError("Uploaded file is not a readable PDF document.") from exc
     if page_count <= 0:
         raise ValueError("Uploaded PDF contains no pages.")
+    if page_count > MAX_UPLOAD_PAGES:
+        raise ValueError(f"Uploaded PDF exceeds the maximum allowed page limit of {MAX_UPLOAD_PAGES} pages.")
     return page_count
 
 

@@ -15,6 +15,7 @@ venv/
 # Runtime state & generated indexes
 data/state/
 data/index/
+data/index_backup_gen3/
 
 # Frontend build & deps
 frontend/node_modules/

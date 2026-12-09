@@ -30,12 +30,14 @@ from backend.config import (
     AUTH_USERS_FILE,
     JWT_SECRET,
     JWT_TTL_SECONDS,
+    REVOKED_TOKENS_FILE,
 )
 
 logger = logging.getLogger("pragya.auth")
 
 _USERS_LOCK = threading.RLock()
 _REVOKED_TOKENS: Dict[str, float] = {}
+_REVOKED_LOADED: bool = False
 _REVOKED_LOCK = threading.Lock()
 
 COOKIE_NAME = "pragya_session"
@@ -157,19 +159,66 @@ def decode_access_token(token: str, *, secret: Optional[str] = None) -> Dict:
         raise ValueError("Invalid authentication token") from exc
 
 
+def _ensure_revoked_loaded_locked() -> None:
+    global _REVOKED_LOADED
+    if _REVOKED_LOADED:
+        return
+    _REVOKED_LOADED = True
+    path = Path(REVOKED_TOKENS_FILE)
+    if not path.exists():
+        return
+    now = time.time()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            for k, v in data.items():
+                try:
+                    exp_f = float(v)
+                    if exp_f > now:
+                        _REVOKED_TOKENS[str(k)] = exp_f
+                except (TypeError, ValueError):
+                    continue
+    except (OSError, json.JSONDecodeError):
+        return
+
+
+def _save_revoked_locked() -> None:
+    path = Path(REVOKED_TOKENS_FILE)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    with open(tmp, "w", encoding="utf-8") as handle:
+        json.dump(_REVOKED_TOKENS, handle, indent=2, ensure_ascii=False)
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.replace(tmp, path)
+
+
 def revoke_token(jti: str, exp: int) -> None:
     now = time.time()
     with _REVOKED_LOCK:
+        _ensure_revoked_loaded_locked()
         # Prune already-expired JTIs
         expired = [k for k, v in _REVOKED_TOKENS.items() if v <= now]
         for k in expired:
             _REVOKED_TOKENS.pop(k, None)
         _REVOKED_TOKENS[jti] = float(exp)
+        try:
+            _save_revoked_locked()
+        except OSError as exc:
+            logger.warning("Failed to persist revoked tokens: %s", exc)
 
 
 def is_token_revoked(jti: str) -> bool:
+    now = time.time()
     with _REVOKED_LOCK:
-        return jti in _REVOKED_TOKENS
+        _ensure_revoked_loaded_locked()
+        exp = _REVOKED_TOKENS.get(jti)
+        if exp is None:
+            return False
+        if exp <= now:
+            _REVOKED_TOKENS.pop(jti, None)
+            return False
+        return True
 
 
 # ============================================================
@@ -254,9 +303,15 @@ def register_user(email: str, password: str, name: str, role: str = "user") -> D
         users = _load_users()
         if norm_email in users:
             raise FileExistsError("An account with this email already exists.")
-        # First registered account may be elevated to admin if no admin exists yet.
+        # In production, only PRAGYA_BOOTSTRAP_ADMIN_EMAIL may receive initial admin role.
+        # In development/test, the first registered account may be elevated if no admin exists.
+        env_mode = os.getenv("PRAGYA_ENV", "development").strip().lower()
+        bootstrap_admin = os.getenv("PRAGYA_BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
         has_admin = any(u.get("role") == "admin" for u in users.values())
-        assigned_role = role if (role == "user" or not has_admin) else "user"
+        if env_mode == "production":
+            assigned_role = "admin" if (role == "admin" and bootstrap_admin and norm_email == bootstrap_admin) else "user"
+        else:
+            assigned_role = role if (role == "user" or not has_admin) else "user"
         user_record = {
             "email": norm_email,
             "name": name.strip() or norm_email.split("@")[0],

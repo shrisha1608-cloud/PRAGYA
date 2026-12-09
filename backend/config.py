@@ -60,15 +60,22 @@ def _get_csv(name: str, default: list[str]) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
-# Paths
-DATA_DIR = PROJECT_ROOT / "data"
+# Paths (all mutable state lives under PRAGYA_DATA_DIR)
+DATA_DIR = Path(os.getenv("PRAGYA_DATA_DIR", str(PROJECT_ROOT / "data")))
+SEED_DIR = Path(os.getenv("PRAGYA_SEED_DIR").strip()) if os.getenv("PRAGYA_SEED_DIR", "").strip() else None
 UPLOAD_DIR = DATA_DIR / "pdfs"
 INDEX_DIR = DATA_DIR / "index"
 STATE_DIR = DATA_DIR / "state"
 
-# Local Ollama / LLM configuration
+# Model service / provider configuration (default: Ollama)
+LLM_PROVIDER = os.getenv("PRAGYA_LLM_PROVIDER", "ollama").strip().lower()
+EMBEDDING_PROVIDER = os.getenv("PRAGYA_EMBEDDING_PROVIDER", "ollama").strip().lower()
 OLLAMA_HOST = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+OLLAMA_AUTH_TOKEN = os.getenv("PRAGYA_OLLAMA_AUTH_TOKEN", "").strip()
+OPENAI_BASE_URL = os.getenv("PRAGYA_OPENAI_BASE_URL", "").strip().rstrip("/")
+OPENAI_API_KEY = os.getenv("PRAGYA_OPENAI_API_KEY", "").strip()
 QWEN_MODEL = os.getenv("PRAGYA_QWEN_MODEL", "qwen3:4b")
+LLM_KEEP_ALIVE = os.getenv("PRAGYA_LLM_KEEP_ALIVE", "30m")
 EMBEDDING_MODEL = os.getenv("PRAGYA_EMBEDDING_MODEL", "qwen3-embedding:0.6b")
 EMBEDDING_KEEP_ALIVE = os.getenv("PRAGYA_EMBEDDING_KEEP_ALIVE", "30m")
 EMBEDDING_DIMENSION = _get_int("PRAGYA_EMBEDDING_DIMENSION", 1024, minimum=1)
@@ -76,7 +83,10 @@ EMBEDDING_BATCH_SIZE = _get_int("PRAGYA_EMBEDDING_BATCH_SIZE", 8, minimum=1)
 EMBEDDING_WORKERS = _get_int("PRAGYA_EMBEDDING_WORKERS", 2, minimum=1)
 EMBEDDING_NUM_CTX = _get_int("PRAGYA_EMBEDDING_NUM_CTX", 1024, minimum=128)
 EMBEDDING_CACHE_ENABLED = _get_bool("PRAGYA_EMBEDDING_CACHE", True)
+QUERY_EMBED_CACHE_MAX_ENTRIES = _get_int("PRAGYA_QUERY_EMBED_CACHE_MAX_ENTRIES", 256, minimum=0)
+ANSWER_CACHE_MAX_ENTRIES = _get_int("PRAGYA_ANSWER_CACHE_MAX_ENTRIES", 128, minimum=0)
 OLLAMA_TIMEOUT_SECONDS = _get_float("PRAGYA_OLLAMA_TIMEOUT_SECONDS", 120.0, minimum=1.0)
+TRANSLATE_TIMEOUT_SECONDS = _get_float("PRAGYA_TRANSLATE_TIMEOUT_SECONDS", 60.0, minimum=1.0)
 OLLAMA_MAX_CONCURRENCY = _get_int("PRAGYA_OLLAMA_MAX_CONCURRENCY", 2, minimum=1)
 LLM_JSON_RETRIES = _get_int("PRAGYA_LLM_JSON_RETRIES", 2, minimum=0)
 
@@ -91,6 +101,7 @@ ENABLE_LLM_ENTAILMENT = _get_bool("PRAGYA_ENABLE_LLM_ENTAILMENT", False)
 ALLOW_REINDEX = _get_bool("PRAGYA_ALLOW_REINDEX", False)
 MAX_UPLOAD_SIZE_MB = _get_int("PRAGYA_MAX_UPLOAD_SIZE_MB", 25, minimum=1)
 MAX_UPLOAD_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024
+MAX_UPLOAD_PAGES = _get_int("PRAGYA_MAX_UPLOAD_PAGES", 1000, minimum=1)
 MAX_CONCURRENT_UPLOADS = _get_int("PRAGYA_MAX_CONCURRENT_UPLOADS", 2, minimum=1)
 
 # API security & networking
@@ -101,6 +112,9 @@ CORS_ORIGINS = _get_csv(
 )
 RATE_LIMIT_REQUESTS = _get_int("PRAGYA_RATE_LIMIT_REQUESTS", 60, minimum=1)
 RATE_LIMIT_WINDOW_SECONDS = _get_int("PRAGYA_RATE_LIMIT_WINDOW_SECONDS", 60, minimum=1)
+TRUSTED_PROXY_HOPS = _get_int("PRAGYA_TRUSTED_PROXY_HOPS", 0, minimum=0)
+ALLOW_REGISTRATION = _get_bool("PRAGYA_ALLOW_REGISTRATION", ENVIRONMENT != "production")
+BOOTSTRAP_ADMIN_EMAIL = os.getenv("PRAGYA_BOOTSTRAP_ADMIN_EMAIL", "").strip().lower()
 LOG_LEVEL = os.getenv("PRAGYA_LOG_LEVEL", "INFO").strip().upper()
 
 # Authentication
@@ -113,6 +127,7 @@ if not JWT_SECRET:
 
 JWT_TTL_SECONDS = _get_int("PRAGYA_JWT_TTL_SECONDS", 3600 * 8, minimum=60)
 AUTH_USERS_FILE = Path(os.getenv("PRAGYA_AUTH_USERS_FILE", str(STATE_DIR / "users.json")))
+REVOKED_TOKENS_FILE = Path(os.getenv("PRAGYA_REVOKED_TOKENS_FILE", str(STATE_DIR / "revoked_tokens.json")))
 
 
 def configure_logging() -> logging.Logger:
@@ -131,11 +146,20 @@ def configure_logging() -> logging.Logger:
 
 def validate_startup_config() -> list[str]:
     """Validate startup configuration and return any non-fatal warnings."""
+    from urllib.parse import urlparse
+
     warnings: list[str] = []
     if not os.getenv("PRAGYA_JWT_SECRET"):
         warnings.append(
             "PRAGYA_JWT_SECRET is not set; using an ephemeral per-process secret (sessions will reset on restart)."
         )
-    if ENVIRONMENT == "production" and "*" in CORS_ORIGINS:
-        raise RuntimeError("Wildcard CORS origin '*' is not permitted in production.")
+    if ENVIRONMENT == "production":
+        if "*" in CORS_ORIGINS:
+            raise RuntimeError("Wildcard CORS origin '*' is not permitted in production.")
+        for origin in CORS_ORIGINS:
+            host = (urlparse(origin).hostname or "").lower()
+            if host in {"localhost", "127.0.0.1", "0.0.0.0", "::1"} or "localhost" in origin.lower():
+                raise RuntimeError(
+                    f"Localhost CORS origin {origin!r} is not permitted when PRAGYA_ENV=production."
+                )
     return warnings
