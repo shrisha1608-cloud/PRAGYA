@@ -1600,8 +1600,6 @@ def merge_short_continuations(
         # Strong continuation signals.
         # ----------------------------------------------------
 
-        lower_text = text.lower()
-
         continuation = False
 
         # Fragment starts lowercase/alphanumeric.

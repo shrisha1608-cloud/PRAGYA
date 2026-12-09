@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from unittest.mock import patch
 
 import faiss
 import numpy as np
-import pytest
 
 
 def test_seed_bootstrap_copies_active_generation_with_sha256(tmp_path: Path):

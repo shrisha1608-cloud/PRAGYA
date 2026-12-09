@@ -1,10 +1,7 @@
 """Tests for multilingual, numerical, negation, and relation-aware claim validation."""
 
-import pytest
 
 from rag.evidence_validator import (
-    check_numerical_consistency,
-    check_polarity_consistency,
     check_relation_direction,
     validate_claim,
     validate_evidence,
@@ -173,10 +170,14 @@ def test_2d_embeddings_upgrade_only_to_partially_supported():
     import numpy as np
 
     chunks = [{"source": "c.pdf", "page": 1, "chunk_id": 0, "text": "Village transit delays cause tardiness."}]
-    high_sim_embed = lambda texts: np.asarray([[1.0, 0.0] for _ in texts], dtype="float32")
-    low_sim_embed = lambda texts: np.asarray(
-        [[1.0, 0.0] if i == 0 else [0.0, 1.0] for i, _ in enumerate(texts)], dtype="float32"
-    )
+
+    def high_sim_embed(texts):
+        return np.asarray([[1.0, 0.0] for _ in texts], dtype="float32")
+
+    def low_sim_embed(texts):
+        return np.asarray(
+            [[1.0, 0.0] if i == 0 else [0.0, 1.0] for i, _ in enumerate(texts)], dtype="float32"
+        )
 
     res_high = validate_claim(
         "Unreliable buses make pupils late.",

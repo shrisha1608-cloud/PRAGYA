@@ -1,14 +1,10 @@
 """Tests for atomic FAISS persistence, crash recovery, locking, and retrieval thresholds."""
 
-import json
-import shutil
 from pathlib import Path
 
-import faiss
 import numpy as np
 import pytest
 
-import rag.embedding_model as em
 import rag.pdf_retriever as retriever
 import rag.pdf_vector_store as store
 

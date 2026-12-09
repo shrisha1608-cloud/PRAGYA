@@ -1,5 +1,6 @@
 """Minimal in-memory FAISS stub for offline testing."""
-import pickle, numpy as np
+import pickle
+import numpy as np
 
 class _Base:
     def __init__(self, d):

@@ -1,13 +1,23 @@
 """Two uploads landing at the same time must not collide or reset ids."""
-import json, shutil, sys, tempfile, threading
+import json
+import shutil
+import sys
+import tempfile
+import threading
 from pathlib import Path
-sys.path.insert(0, str(Path(__file__).parent/"stubs")); sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-import rag.pdf_vector_store as store
 
-TMP=Path(tempfile.mkdtemp())
-store.PDF_DIR=TMP/"pdfs"; store.INDEX_DIR=TMP/"index"
-store.INDEX_PATH=store.INDEX_DIR/"pragya_pdf.faiss"; store.METADATA_PATH=store.INDEX_DIR/"metadata_pdf.json"
-store.MANIFEST_PATH=store.INDEX_DIR/"index_manifest.json"; store.PDF_DIR.mkdir(parents=True)
+sys.path.insert(0, str(Path(__file__).parent / "stubs"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+import rag.pdf_vector_store as store  # noqa: E402
+
+TMP = Path(tempfile.mkdtemp())
+store.PDF_DIR = TMP / "pdfs"
+store.INDEX_DIR = TMP / "index"
+store.INDEX_PATH = store.INDEX_DIR / "pragya_pdf.faiss"
+store.METADATA_PATH = store.INDEX_DIR / "metadata_pdf.json"
+store.MANIFEST_PATH = store.INDEX_DIR / "index_manifest.json"
+store.PDF_DIR.mkdir(parents=True)
 
 names=[f"d{i}.pdf" for i in range(6)]
 for i,n in enumerate(names):
@@ -15,13 +25,19 @@ for i,n in enumerate(names):
 
 errors=[]
 def run(n):
-    try: store.index_document(n)
-    except Exception as e: errors.append(repr(e))
+    try:
+        store.index_document(n)
+    except Exception as e:
+        errors.append(repr(e))
 
-threads=[threading.Thread(target=run,args=(n,)) for n in names]
-[t.start() for t in threads]; [t.join() for t in threads]
+threads = [threading.Thread(target=run, args=(n,)) for n in names]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()
 
-m=json.loads(store.METADATA_PATH.read_text()); mf=json.loads(store.MANIFEST_PATH.read_text())
+m = json.loads(store.METADATA_PATH.read_text())
+mf = json.loads(store.MANIFEST_PATH.read_text())
 index,_=store.load_existing_index()
 ok_ids=[x["vector_id"] for x in m]==list(range(len(m)))
 spans=sorted((r["start_vector_id"],r["end_vector_id"]) for r in mf["documents"].values())

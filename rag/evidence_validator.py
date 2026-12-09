@@ -16,7 +16,6 @@ Checks performed:
 
 from __future__ import annotations
 
-import json
 import re
 import unicodedata
 from typing import Dict, List, Optional, Set, Tuple

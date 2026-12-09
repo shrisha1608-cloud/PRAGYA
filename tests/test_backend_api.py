@@ -1,7 +1,6 @@
 """End-to-end FastAPI tests for auth, upload security, missing index, and full RAG workflow."""
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pymupdf
@@ -206,7 +205,6 @@ def test_full_rag_workflow_and_upstream_error_handling(api_client, monkeypatch):
     assert search["retrieval_status"] == "OK"
     assert search["count"] >= 1
     chunk_id = search["results"][0]["chunk_id"]
-    page = search["results"][0]["page"]
 
     # Mock LLM for /ask (Stage 3 claim-first sentence-ID schema)
     llm_reply = {

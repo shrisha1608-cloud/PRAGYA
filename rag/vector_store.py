@@ -12,7 +12,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import faiss
-import numpy as np
 
 from rag.loader import load_documents
 from rag.chunker import chunk_text

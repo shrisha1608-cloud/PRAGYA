@@ -3,14 +3,12 @@
 from __future__ import annotations
 
 import json
-import shutil
 from pathlib import Path
 
 import faiss
 import numpy as np
-import pytest
 
-from rag import pdf_chunker, pdf_loader, pdf_vector_store
+from rag import pdf_chunker, pdf_loader
 
 
 def test_shift29_decoder_handles_nta_spans_and_rejects_gibberish():

@@ -1,13 +1,17 @@
 """Multi-upload incremental indexing test (offline, stubbed faiss/ollama/pymupdf)."""
-import json, shutil, sys, tempfile
+import json
+import shutil
+import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent / "stubs"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import ollama  # stub
-import rag.pdf_vector_store as store
-import rag.embedding_model as em
+import faiss as fs  # noqa: E402
+import ollama  # noqa: E402 - stub
+import rag.embedding_model as em  # noqa: E402
+import rag.pdf_vector_store as store  # noqa: E402
 
 TMP = Path(tempfile.mkdtemp())
 store.PDF_DIR = TMP / "pdfs"
@@ -33,7 +37,8 @@ def manifest():
 fails = []
 def check(label, cond, extra=""):
     print(("PASS " if cond else "FAIL ") + label + (f"  {extra}" if extra else ""))
-    if not cond: fails.append(label)
+    if not cond:
+        fails.append(label)
 
 # ---- upload 1
 make_pdf("doc_a.pdf", ["Bus services in rural districts are irregular and delayed.",
@@ -96,7 +101,6 @@ check("ranges disjoint and contiguous",
 
 # ---- search still works against appended vectors
 q = em.embed_texts(["bus routes and road repair delays"])
-import faiss as fs
 fs.normalize_L2(q)
 d, idx = index.search(q, 3)
 hits = [m[i]["source"] for i in idx[0]]

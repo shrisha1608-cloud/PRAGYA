@@ -1,29 +1,45 @@
 """Legacy-index migration, large-index continuity, retriever + demo store tests."""
-import json, shutil, sys, tempfile
+import json
+import shutil
+import sys
+import tempfile
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).parent / "stubs"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-import numpy as np, faiss, ollama
-import rag.pdf_vector_store as store
-import rag.embedding_model as em
+import faiss  # noqa: E402
+import numpy as np  # noqa: E402
+import ollama  # noqa: E402
+import rag.embedding_model as em  # noqa: E402
+import rag.loader as loader  # noqa: E402
+import rag.pdf_retriever as ret  # noqa: E402
+import rag.pdf_vector_store as store  # noqa: E402
+import rag.vector_store as vs  # noqa: E402
 
-fails=[]
-def check(l,c,e=""):
-    print(("PASS " if c else "FAIL ")+l+(f"  {e}" if e else ""))
-    if not c: fails.append(l)
+fails = []
+
+
+def check(label, cond, extra=""):
+    print(("PASS " if cond else "FAIL ") + label + (f"  {extra}" if extra else ""))
+    if not cond:
+        fails.append(label)
+
 
 TMP = Path(tempfile.mkdtemp())
-store.PDF_DIR = TMP/"pdfs"; store.INDEX_DIR = TMP/"index"
-store.INDEX_PATH = store.INDEX_DIR/"pragya_pdf.faiss"
-store.METADATA_PATH = store.INDEX_DIR/"metadata_pdf.json"
-store.MANIFEST_PATH = store.INDEX_DIR/"index_manifest.json"
-store.PDF_DIR.mkdir(parents=True); store.INDEX_DIR.mkdir(parents=True)
+store.PDF_DIR = TMP / "pdfs"
+store.INDEX_DIR = TMP / "index"
+store.INDEX_PATH = store.INDEX_DIR / "pragya_pdf.faiss"
+store.METADATA_PATH = store.INDEX_DIR / "metadata_pdf.json"
+store.MANIFEST_PATH = store.INDEX_DIR / "index_manifest.json"
+store.PDF_DIR.mkdir(parents=True)
+store.INDEX_DIR.mkdir(parents=True)
 
 # --- Build a LEGACY index of 501 vectors (ids 0-500), no manifest, no vector_id field
 legacy = faiss.IndexFlatIP(em.EXPECTED_DIMENSION)
 vecs = np.asarray(em.embed_texts([f"legacy chunk {i}" for i in range(501)]), dtype="float32")
-faiss.normalize_L2(vecs); legacy.add(vecs)
+faiss.normalize_L2(vecs)
+legacy.add(vecs)
 faiss.write_index(legacy, str(store.INDEX_PATH))
 meta = [{"source":"legacy_report.pdf","page":1,"pages":[1],"chunk_id":f"c{i}","section":"S","text":f"legacy chunk {i}"} for i in range(501)]
 store.METADATA_PATH.write_text(json.dumps(meta))
@@ -50,19 +66,21 @@ store.build_pdf_index()
 check("second scan embeds nothing", ollama.STATS["texts"] == before)
 
 # --- retriever works on the appended index
-import rag.pdf_retriever as ret
-ret.INDEX_PATH = store.INDEX_PATH; ret.METADATA_PATH = store.METADATA_PATH
+ret.INDEX_PATH = store.INDEX_PATH
+ret.METADATA_PATH = store.METADATA_PATH
 ret.clear_index_cache()
 res = ret.search("bus and school evidence", top_k=3) if "top_k" in ret.search.__code__.co_varnames else ret.search("bus and school evidence")
 check("retriever search returns results", isinstance(res, list) and len(res) > 0, f"{len(res) if isinstance(res,list) else res}")
 check("retriever results carry metadata", all("source" in r_ and "text" in r_ for r_ in res))
 
 # --- demo text store incremental
-import rag.vector_store as vs, rag.loader as loader
-DEMO = TMP/"demo"; DEMO.mkdir()
-(DEMO/"a.txt").write_text("Rural bus routes are irregular. "*40, encoding="utf-8")
+DEMO = TMP / "demo"
+DEMO.mkdir()
+(DEMO / "a.txt").write_text("Rural bus routes are irregular. " * 40, encoding="utf-8")
 loader.DATA_DIR = DEMO
-vs.INDEX_DIR = TMP/"index2"; vs.INDEX_FILE = vs.INDEX_DIR/"pragya.faiss"; vs.METADATA_FILE = vs.INDEX_DIR/"metadata.json"
+vs.INDEX_DIR = TMP / "index2"
+vs.INDEX_FILE = vs.INDEX_DIR / "pragya.faiss"
+vs.METADATA_FILE = vs.INDEX_DIR / "metadata.json"
 i1, c1 = vs.build_index()
 n = i1.ntotal
 (DEMO/"b.txt").write_text("Teacher vacancies persist in remote blocks. "*40, encoding="utf-8")
@@ -75,6 +93,7 @@ before = ollama.STATS["texts"]
 vs.build_index()
 check("demo store idempotent", ollama.STATS["texts"] == before)
 
-print(); print("FAILURES:", fails if fails else "none")
+print()
+print("FAILURES:", fails if fails else "none")
 shutil.rmtree(TMP)
 sys.exit(1 if fails else 0)

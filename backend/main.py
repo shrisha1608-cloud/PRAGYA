@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import json
-import logging
 import os
 import threading
 import time
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import Optional
 from urllib.error import URLError
 from urllib.request import urlopen
 
@@ -48,11 +45,10 @@ from backend.config import (
     DATA_DIR,
     EMBEDDING_MODEL,
     ENVIRONMENT,
-    INDEX_DIR,
+    INDEX_DIR,  # noqa: F401 - monkeypatched by tests/test_backend_api.py
     JWT_TTL_SECONDS,
     MAX_UPLOAD_BYTES,
     OLLAMA_HOST,
-    PROJECT_ROOT,
     QWEN_MODEL,
     RATE_LIMIT_REQUESTS,
     RATE_LIMIT_WINDOW_SECONDS,
@@ -62,7 +58,7 @@ from backend.config import (
     configure_logging,
     validate_startup_config,
 )
-from backend.document_registry import get_document_meta, is_demo_document, should_include_demo_docs
+from backend.document_registry import get_document_meta
 from backend.seed_bootstrap import ensure_seeded_data_dir
 from backend.metrics_store import (
     get_live_metrics,

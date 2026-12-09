@@ -1,5 +1,6 @@
 """Deterministic Ollama stub: counts model loads and embed requests."""
-import hashlib, numpy as np
+import hashlib
+import numpy as np
 
 DIM = 1024
 STATS = {"clients": 0, "requests": 0, "texts": 0, "models_loaded": set(), "load_calls": 0}

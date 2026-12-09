@@ -24,7 +24,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import faiss
-import numpy as np
 
 from backend.config import (
     ALLOW_REINDEX as _CFG_ALLOW_REINDEX,

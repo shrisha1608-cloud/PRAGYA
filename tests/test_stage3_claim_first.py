@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import patch
 
-import pytest
 from fastapi.testclient import TestClient
 
 from backend import auth as auth_mod
