@@ -77,6 +77,7 @@ def test_query_embedding_lru_cache_avoids_duplicate_calls(monkeypatch):
         return [np.ones(em_mod.EXPECTED_DIMENSION, dtype="float32").tolist() for _ in texts]
 
     monkeypatch.setattr(em_mod, "CACHE_ENABLED", False)
+    monkeypatch.setattr(em_mod, "load_model", lambda verbose=False: True)
     monkeypatch.setattr(em_mod, "_embed_request", fake_embed_request)
     em_mod.clear_query_embed_cache()
 
