@@ -37,5 +37,6 @@ frontend/.env.*
 # FAISS backups
 data/index_backup*/
 
-# Demo video hosted outside Git history
+# Demo videos (track main 7-minute subtitled product demo)
 demo/*.mp4
+!demo/PRAGYA_Product_Demo_7min_Subtitled.mp4

@@ -1,0 +1,363 @@
+1
+00:00:00,900 --> 00:00:05,985
+Meet PRAGYA an offline-first Artificial
+Intelligence powered document intelligence and
+
+2
+00:00:05,997 --> 00:00:10,718
+question-answering platform built for Indian
+government reports and public policy PDFs
+
+3
+00:00:11,068 --> 00:00:15,522
+Let us jump straight into the live application
+The public homepage introduces PRAGYA's
+
+4
+00:00:15,534 --> 00:00:20,085
+mission institutional design and core
+capabilities with clear navigation to
+
+5
+00:00:20,098 --> 00:00:23,314
+documentation methodology
+and workspace sign-in
+
+6
+00:00:28,290 --> 00:00:33,325
+Signing in brings us into the authenticated
+Workspace Dashboard At a glance users see
+
+7
+00:00:33,337 --> 00:00:39,417
+live system health the active Generation
+4 FAISS index is ready serving 848 vectors
+
+8
+00:00:39,441 --> 00:00:45,522
+across three indexed documents and 342 pages
+with session-isolated authentication and
+
+9
+00:00:45,534 --> 00:00:48,458
+direct access to every
+analytical tool in the workspace
+
+10
+00:00:53,420 --> 00:00:58,007
+Opening the Evidence Library lets users
+browse search and filter every indexed
+
+11
+00:00:58,020 --> 00:01:02,436
+collection The corpus includes the National
+Testing Agency High-Level Committee Report
+
+12
+00:01:02,715 --> 00:01:08,164
+the NITI Aayog School Education Report and a
+synthetic brief explicitly badged as a Demo
+
+13
+00:01:08,176 --> 00:01:13,698
+Document and excluded by default in production
+Administrators also have a hardened PDF
+
+14
+00:01:13,734 --> 00:01:15,203
+upload button right in the header
+
+15
+00:01:20,160 --> 00:01:24,928
+Ask PRAGYA is the core question-answering
+interface When we ask when the NTA High-Level
+
+16
+00:01:24,940 --> 00:01:29,442
+Committee of Experts report was submitted
+to the Ministry of Education PRAGYA returns
+
+17
+00:01:29,455 --> 00:01:34,904
+verified claims paired with verbatim source
+quotations document titles and exact page
+
+18
+00:01:34,916 --> 00:01:40,025
+numbers Notice the transparency badges
+supported claims are shown clearly while
+
+19
+00:01:40,037 --> 00:01:45,207
+unverified claims are safely withheld Clicking
+Inspect Source Page opens the Source Page
+
+20
+00:01:45,219 --> 00:01:50,268
+Inspector modal showing the exact extracted
+passage on Page 1 cleanly recovered by
+
+21
+00:01:50,280 --> 00:01:52,513
+PRAGYA's shifted-font PDF decoder
+
+22
+00:01:57,680 --> 00:02:03,529
+PRAGYA supports four interface languages out
+of the box English Hindi Tamil and Telugu
+
+23
+00:02:03,880 --> 00:02:08,856
+Switching locales updates the workspace
+immediately and for non-English queries PRAGYA
+
+24
+00:02:08,868 --> 00:02:13,103
+verifies every claim in English first
+before offering clearly labelled machine
+
+25
+00:02:13,115 --> 00:02:13,807
+translation
+
+26
+00:02:18,680 --> 00:02:24,250
+Beyond Q&A Standalone Claim Validation lets
+users test any factual statement directly
+
+27
+00:02:24,263 --> 00:02:28,352
+against the corpus returning a four-state
+verdict with evidence strength and ranked
+
+28
+00:02:28,364 --> 00:02:33,509
+source passages Next the Insights dashboard
+strictly separates live operational
+
+29
+00:02:33,521 --> 00:02:39,528
+telemetry queries abstentions and citation
+verification rates from the offline retrieval
+
+30
+00:02:39,540 --> 00:02:40,790
+evaluation benchmark
+
+31
+00:02:45,860 --> 00:02:50,737
+Now let us watch the complete end-to-end
+document workflow live inside the frontend As
+
+32
+00:02:50,749 --> 00:02:56,344
+an administrator in the Evidence Library we
+upload a new public policy PDF Behind the
+
+33
+00:02:56,356 --> 00:03:03,019
+scenes PRAGYA validates the PDF structure
+extracts text page by page with PyMuPDF splits
+
+34
+00:03:03,031 --> 00:03:07,837
+paragraphs into overlapping chunks
+generates 1024-dimensional Embeddings with
+
+35
+00:03:07,849 --> 00:03:13,140
+qwen3-embedding and commits a new atomic
+FAISS index generation Moments later the
+
+36
+00:03:13,152 --> 00:03:17,278
+document status switches cleanly to
+Indexed and appears ready in the library
+
+37
+00:03:22,150 --> 00:03:26,749
+Immediately afterward we switch to Ask PRAGYA
+and ask a targeted question about that
+
+38
+00:03:26,762 --> 00:03:31,991
+newly indexed policy brief PRAGYA embeds
+the query runs hybrid Semantic Search across
+
+39
+00:03:32,003 --> 00:03:37,549
+the updated FAISS index and prompts qwen3:4b
+to draft sentence-cited claims Within
+
+40
+00:03:37,561 --> 00:03:42,076
+moments PRAGYA renders a grounded answer with
+verified source quotes and clickable page
+
+41
+00:03:42,088 --> 00:03:44,976
+traceability straight from
+our newly uploaded PDF
+
+42
+00:03:50,250 --> 00:03:54,812
+Now that you have seen PRAGYA in action why
+was this system necessary Government reports
+
+43
+00:03:54,824 --> 00:03:59,205
+and committee recommendations routinely span
+hundreds of pages packed with tables and
+
+44
+00:03:59,217 --> 00:04:05,904
+annexures Manual keyword searching is slow
+and misses context Worse shifted PDF font
+
+45
+00:04:05,916 --> 00:04:10,782
+encodings broke over sixty percent of naive
+chunks in the NTA report while conventional
+
+46
+00:04:10,795 --> 00:04:14,945
+chatbots often fabricate statistics
+or misattribute page citations
+
+47
+00:04:20,120 --> 00:04:25,557
+PRAGYA solves this for policy analysts
+researchers educators and citizens who need proof
+
+48
+00:04:25,569 --> 00:04:30,798
+rather than generic chat Unlike a standard
+chatbot PRAGYA runs a local claim-first
+
+49
+00:04:30,810 --> 00:04:35,325
+Retrieval-Augmented Generation pipeline
+Every proposed claim cites opaque sentence
+
+50
+00:04:35,337 --> 00:04:40,410
+labels and the backend independently
+validates each claim attaches verbatim quotes
+
+51
+00:04:40,616 --> 00:04:44,597
+withholds unsupported statements and
+abstains whenever evidence is insufficient
+
+52
+00:04:49,870 --> 00:04:54,383
+Let us trace PRAGYA's implemented architecture
+step by step A user interacts with the
+
+53
+00:04:54,395 --> 00:05:00,366
+React and Vite frontend which communicates
+with the FastAPI backend API During ingestion
+
+54
+00:05:00,548 --> 00:05:07,478
+PDF Processing uses PyMuPDF and a
+dictionary-gated +29 font-shift decoder to extract
+
+55
+00:05:07,490 --> 00:05:11,992
+clean text Paragraph-aware Text Chunking
+removes repeated headers and creates
+
+56
+00:05:12,029 --> 00:05:16,264
+overlapping segments while Embedding
+Generation converts chunks into normalized
+
+57
+00:05:16,276 --> 00:05:21,895
+1024-dimensional vectors stored in a
+versioned FAISS Vector Index alongside JSON
+
+58
+00:05:21,907 --> 00:05:27,866
+metadata At query time Retrieval-Augmented
+Generation or RAG embeds the question runs
+
+59
+00:05:27,878 --> 00:05:32,805
+Hybrid Similarity Search combining FAISS
+Vector Search with lexical matching and
+
+60
+00:05:32,818 --> 00:05:38,279
+packages substantive sentences as Relevant
+Context for the Large Language Model qwen3:4b
+
+61
+00:05:38,631 --> 00:05:43,170
+Finally the server-side evidence validator
+checks every claim before returning the
+
+62
+00:05:43,182 --> 00:05:45,281
+answer with verbatim document evidence
+
+63
+00:05:50,510 --> 00:05:55,666
+Returning to the PRAGYA workspace the practical
+value is clear Analysts spend far less
+
+64
+00:05:55,678 --> 00:06:00,921
+time manually scanning dense PDFs every
+displayed answer stays tied to a clickable page
+
+65
+00:06:00,970 --> 00:06:06,152
+and verbatim quote and unsupported claims are
+withheld rather than shown as fact We also
+
+66
+00:06:06,164 --> 00:06:10,509
+stay transparent about real prototype
+limits today's corpus holds three indexed
+
+67
+00:06:10,521 --> 00:06:15,521
+documents local CPU inference takes twenty
+to forty seconds for fresh English queries
+
+68
+00:06:15,727 --> 00:06:21,018
+the validator is rule-based and stronger
+Tamil and Telugu retrieval plus GPU cloud
+
+69
+00:06:21,030 --> 00:06:23,203
+scaling remain clear future improvements
+
+70
+00:06:28,370 --> 00:06:34,511
+PRAGYA unites offline-first privacy forensic
+PDF recovery atomic FAISS indexing and
+
+71
+00:06:34,523 --> 00:06:39,958
+zero-trust server-side citation verification
+in one clean workspace From public policy
+
+72
+00:06:39,970 --> 00:06:45,140
+analysis and academic research to education
+and civic transparency PRAGYA demonstrates
+
+73
+00:06:45,153 --> 00:06:50,517
+how AI can empower human decisions without
+asking for blind trust PRAGYA intelligent
+
+74
+00:06:50,856 --> 00:06:54,097
+evidence-grounded access to public
+knowledge Thank you for watching

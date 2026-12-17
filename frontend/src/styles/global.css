@@ -1327,9 +1327,10 @@ button, input, select, textarea {
   overflow: hidden;
 }
 
-.auth-hero-panel img {
+.auth-hero-panel > img {
   position: absolute;
   inset: 0;
+  z-index: 1;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1337,7 +1338,7 @@ button, input, select, textarea {
   filter: saturate(0.6);
 }
 
-.auth-hero-panel > * {
+.auth-hero-panel > *:not(img) {
   position: relative;
   z-index: 2;
 }
