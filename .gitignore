@@ -12,9 +12,15 @@ __pycache__/
 .venv/
 venv/
 
-# Runtime state & generated indexes
-data/state/
-data/index/
+# Runtime state & generated indexes (keep read-only Dockerfile seed files tracked)
+data/state/*
+!data/state/document_registry.json
+!data/state/eval_report.json
+data/index/*
+!data/index/index_manifest.json
+!data/index/generations/
+data/index/generations/*
+!data/index/generations/gen_4/
 data/index_backup_gen3/
 
 # Frontend build & deps

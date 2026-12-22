@@ -1,0 +1,558 @@
+{
+  "generated_at": "2026-12-08T01:37:06.357338+00:00",
+  "duration_seconds": 7.49,
+  "dataset_size": 35,
+  "answerable_count": 31,
+  "unanswerable_count": 4,
+  "index_health": {
+    "status": "READY",
+    "ready": true,
+    "indexed_vectors": 831,
+    "indexed_documents": 3,
+    "dimension": 1024,
+    "generation": 3,
+    "detail": "Operational (831 vectors across 3 document(s))."
+  },
+  "metrics": {
+    "recall_at_1": 0.9032,
+    "recall_at_3": 0.9355,
+    "recall_at_5": 0.9355,
+    "mrr": 0.9194,
+    "document_accuracy": 1.0,
+    "page_accuracy": 0.9355,
+    "abstention_accuracy": 1.0
+  },
+  "by_language": {
+    "en": {
+      "total": 29,
+      "answerable": 25,
+      "recall_at_1": 0.88,
+      "recall_at_3": 0.92,
+      "recall_at_5": 0.92,
+      "mrr": 0.9
+    },
+    "hi": {
+      "total": 3,
+      "answerable": 3,
+      "recall_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 1.0
+    },
+    "ta": {
+      "total": 2,
+      "answerable": 2,
+      "recall_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 1.0
+    },
+    "te": {
+      "total": 1,
+      "answerable": 1,
+      "recall_at_1": 1.0,
+      "recall_at_3": 1.0,
+      "recall_at_5": 1.0,
+      "mrr": 1.0
+    }
+  },
+  "by_category": {
+    "direct_factual": {
+      "total": 6,
+      "passed": 6
+    },
+    "numerical": {
+      "total": 5,
+      "passed": 5
+    },
+    "historical": {
+      "total": 2,
+      "passed": 1
+    },
+    "institutional": {
+      "total": 4,
+      "passed": 4
+    },
+    "policy_recommendation": {
+      "total": 4,
+      "passed": 4
+    },
+    "multi_page": {
+      "total": 2,
+      "passed": 2
+    },
+    "multi_document": {
+      "total": 2,
+      "passed": 1
+    },
+    "insufficient_evidence": {
+      "total": 2,
+      "passed": 2
+    },
+    "unrelated": {
+      "total": 2,
+      "passed": 2
+    },
+    "multilingual_hi": {
+      "total": 2,
+      "passed": 2
+    },
+    "multilingual_ta": {
+      "total": 1,
+      "passed": 1
+    },
+    "multilingual_te": {
+      "total": 1,
+      "passed": 1
+    },
+    "code_mixed": {
+      "total": 2,
+      "passed": 2
+    }
+  },
+  "failure_count": 2,
+  "failures": [
+    {
+      "id": "Q21",
+      "category": "historical",
+      "language": "en",
+      "question": "Which Supreme Court cases such as Shyam Kumar 2010 and Kalaimani 2021 are cited in the NTA committee report?",
+      "expected_documents": [
+        "077194aa2083f03594da53e3723382ad.pdf"
+      ],
+      "expected_pages": [
+        138
+      ],
+      "retrieved": [
+        [
+          "077194aa2083f03594da53e3723382ad.pdf",
+          115,
+          0.538
+        ],
+        [
+          "077194aa2083f03594da53e3723382ad.pdf",
+          22,
+          0.4967
+        ],
+        [
+          "077194aa2083f03594da53e3723382ad.pdf",
+          118,
+          0.4777
+        ]
+      ],
+      "retrieval_status": "OK"
+    },
+    {
+      "id": "Q24",
+      "category": "multi_document",
+      "language": "en",
+      "question": "Compare NEP 2020 education reform recommendations across the NITI Aayog school education report and the NTA entrance testing committee report.",
+      "expected_documents": [
+        "School-Education-System-in-India.pdf",
+        "077194aa2083f03594da53e3723382ad.pdf"
+      ],
+      "expected_pages": [
+        91,
+        200,
+        212
+      ],
+      "retrieved": [
+        [
+          "School-Education-System-in-India.pdf",
+          22,
+          0.5564
+        ],
+        [
+          "077194aa2083f03594da53e3723382ad.pdf",
+          16,
+          0.5521
+        ],
+        [
+          "School-Education-System-in-India.pdf",
+          2,
+          0.5555
+        ]
+      ],
+      "retrieval_status": "OK"
+    }
+  ],
+  "per_question": [
+    {
+      "id": "Q01",
+      "category": "direct_factual",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.8738,
+      "latency_ms": 409.2
+    },
+    {
+      "id": "Q02",
+      "category": "numerical",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7406,
+      "latency_ms": 109.6
+    },
+    {
+      "id": "Q03",
+      "category": "historical",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.8493,
+      "latency_ms": 124.5
+    },
+    {
+      "id": "Q04",
+      "category": "direct_factual",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.8366,
+      "latency_ms": 108.2
+    },
+    {
+      "id": "Q05",
+      "category": "direct_factual",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.8445,
+      "latency_ms": 120.7
+    },
+    {
+      "id": "Q06",
+      "category": "institutional",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7209,
+      "latency_ms": 171.2
+    },
+    {
+      "id": "Q07",
+      "category": "numerical",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7841,
+      "latency_ms": 124.2
+    },
+    {
+      "id": "Q08",
+      "category": "numerical",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7714,
+      "latency_ms": 148.0
+    },
+    {
+      "id": "Q09",
+      "category": "numerical",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6734,
+      "latency_ms": 224.8
+    },
+    {
+      "id": "Q10",
+      "category": "numerical",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.8086,
+      "latency_ms": 125.0
+    },
+    {
+      "id": "Q11",
+      "category": "policy_recommendation",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6084,
+      "latency_ms": 155.3
+    },
+    {
+      "id": "Q12",
+      "category": "policy_recommendation",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6574,
+      "latency_ms": 153.3
+    },
+    {
+      "id": "Q13",
+      "category": "policy_recommendation",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7551,
+      "latency_ms": 109.0
+    },
+    {
+      "id": "Q14",
+      "category": "policy_recommendation",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7523,
+      "latency_ms": 99.9
+    },
+    {
+      "id": "Q15",
+      "category": "institutional",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7247,
+      "latency_ms": 111.9
+    },
+    {
+      "id": "Q16",
+      "category": "institutional",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 2,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.5527,
+      "latency_ms": 113.9
+    },
+    {
+      "id": "Q17",
+      "category": "institutional",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7174,
+      "latency_ms": 128.5
+    },
+    {
+      "id": "Q18",
+      "category": "direct_factual",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6826,
+      "latency_ms": 119.1
+    },
+    {
+      "id": "Q19",
+      "category": "direct_factual",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6771,
+      "latency_ms": 113.7
+    },
+    {
+      "id": "Q20",
+      "category": "direct_factual",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.7576,
+      "latency_ms": 140.8
+    },
+    {
+      "id": "Q21",
+      "category": "historical",
+      "language": "en",
+      "answerable": true,
+      "first_rank": null,
+      "doc_match": true,
+      "page_match": false,
+      "top_score": 0.538,
+      "latency_ms": 221.9
+    },
+    {
+      "id": "Q22",
+      "category": "multi_page",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.5987,
+      "latency_ms": 141.8
+    },
+    {
+      "id": "Q23",
+      "category": "multi_page",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6546,
+      "latency_ms": 162.2
+    },
+    {
+      "id": "Q24",
+      "category": "multi_document",
+      "language": "en",
+      "answerable": true,
+      "first_rank": null,
+      "doc_match": true,
+      "page_match": false,
+      "top_score": 0.5564,
+      "latency_ms": 202.9
+    },
+    {
+      "id": "Q25",
+      "category": "multi_document",
+      "language": "en",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6346,
+      "latency_ms": 153.6
+    },
+    {
+      "id": "Q26",
+      "category": "insufficient_evidence",
+      "language": "en",
+      "answerable": false,
+      "abstained": true,
+      "retrieval_status": "NO_RELEVANT_EVIDENCE",
+      "latency_ms": 129.3
+    },
+    {
+      "id": "Q27",
+      "category": "insufficient_evidence",
+      "language": "en",
+      "answerable": false,
+      "abstained": true,
+      "retrieval_status": "NO_RELEVANT_EVIDENCE",
+      "latency_ms": 150.8
+    },
+    {
+      "id": "Q28",
+      "category": "unrelated",
+      "language": "en",
+      "answerable": false,
+      "abstained": true,
+      "retrieval_status": "NO_RELEVANT_EVIDENCE",
+      "latency_ms": 112.9
+    },
+    {
+      "id": "Q29",
+      "category": "unrelated",
+      "language": "en",
+      "answerable": false,
+      "abstained": true,
+      "retrieval_status": "NO_RELEVANT_EVIDENCE",
+      "latency_ms": 133.2
+    },
+    {
+      "id": "Q30",
+      "category": "multilingual_hi",
+      "language": "hi",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.6104,
+      "latency_ms": 486.3
+    },
+    {
+      "id": "Q31",
+      "category": "multilingual_hi",
+      "language": "hi",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.4871,
+      "latency_ms": 557.4
+    },
+    {
+      "id": "Q32",
+      "category": "multilingual_ta",
+      "language": "ta",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.5119,
+      "latency_ms": 709.0
+    },
+    {
+      "id": "Q33",
+      "category": "multilingual_te",
+      "language": "te",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.5402,
+      "latency_ms": 1029.7
+    },
+    {
+      "id": "Q34",
+      "category": "code_mixed",
+      "language": "hi",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.5242,
+      "latency_ms": 198.4
+    },
+    {
+      "id": "Q35",
+      "category": "code_mixed",
+      "language": "ta",
+      "answerable": true,
+      "first_rank": 1,
+      "doc_match": true,
+      "page_match": true,
+      "top_score": 0.5985,
+      "latency_ms": 193.2
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "version": 2,
+  "generation": 4,
+  "embedding_model": "qwen3-embedding:0.6b",
+  "dimension": 1024,
+  "next_vector_id": 848,
+  "documents": {
+    "077194aa2083f03594da53e3723382ad.pdf": {
+      "fingerprint": "34adece2e181442dec963b83ef2f347f7de26f59c656de8960e774de645e7374",
+      "chunks": 375,
+      "start_vector_id": 0,
+      "end_vector_id": 374,
+      "indexed_at": "2026-12-08T13:21:09.161131+00:00"
+    },
+    "PRAGYA_Rural_Education_Transport_Policy_Brief.pdf": {
+      "fingerprint": "c0e9b18db2ce3f586e7fde98c7d41aa411a3afb3f0ebb45327da61eb3b7ed18c",
+      "chunks": 5,
+      "start_vector_id": 375,
+      "end_vector_id": 379,
+      "indexed_at": "2026-12-08T13:21:09.170654+00:00"
+    },
+    "School-Education-System-in-India.pdf": {
+      "fingerprint": "ce3635329ac1f6a8df99872e606e75111cdf147c63979810af60ec2ef0757ab3",
+      "chunks": 468,
+      "start_vector_id": 380,
+      "end_vector_id": 847,
+      "indexed_at": "2026-12-08T13:21:10.142021+00:00"
+    }
+  }
+}

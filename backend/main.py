@@ -314,13 +314,19 @@ def _index_uploaded_document(filename: str) -> None:
         release_upload_slot()
 
 
+def _cookie_samesite() -> str:
+    val = os.getenv("PRAGYA_COOKIE_SAMESITE", "lax").strip().lower()
+    return val if val in {"lax", "strict", "none"} else "lax"
+
+
 def _set_auth_cookie(response: Response, token: str, remember: bool) -> None:
+    samesite = _cookie_samesite()
     response.set_cookie(
         key=COOKIE_NAME,
         value=token,
         httponly=True,
-        samesite="lax",
-        secure=(ENVIRONMENT == "production"),
+        samesite=samesite,
+        secure=(ENVIRONMENT == "production" or samesite == "none"),
         max_age=JWT_TTL_SECONDS if remember else None,
         path="/",
     )
@@ -383,7 +389,13 @@ def auth_login(payload: LoginRequest, response: Response):
 def auth_logout(response: Response, user: dict = Depends(get_current_user)):
     if user.get("jti") and user.get("exp"):
         revoke_token(user["jti"], int(user["exp"]))
-    response.delete_cookie(key=COOKIE_NAME, path="/")
+    samesite = _cookie_samesite()
+    response.delete_cookie(
+        key=COOKIE_NAME,
+        path="/",
+        samesite=samesite,
+        secure=(ENVIRONMENT == "production" or samesite == "none"),
+    )
     return {"success": True}
 
 
